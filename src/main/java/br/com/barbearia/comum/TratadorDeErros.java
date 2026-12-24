@@ -3,7 +3,9 @@ package br.com.barbearia.comum;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -34,9 +36,12 @@ public class TratadorDeErros extends ResponseEntityExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(422), ex.getMessage());
     }
 
-    /** Última defesa: o banco recusou, por exemplo em dois cadastros simultâneos. */
-    @ExceptionHandler(DataIntegrityViolationException.class)
-    ProblemDetail recusadoPeloBanco(DataIntegrityViolationException ex) {
+    /**
+     * Última defesa: o banco recusou, por exemplo em dois cadastros simultâneos. Quando dois agendamentos chegam
+     * no mesmo instante, um pode travar o outro (deadlock). O PostgreSQL desfaz um deles com um erro de trava.
+     */
+    @ExceptionHandler({DataIntegrityViolationException.class, PessimisticLockingFailureException.class})
+    ProblemDetail recusadoPeloBanco(DataAccessException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                 "Os dados conflitam com um registro existente.");
     }

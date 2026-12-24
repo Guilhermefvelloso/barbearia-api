@@ -43,7 +43,7 @@ public class ServicoService {
         encontrar(id).desativar();
     }
 
-    private Servico encontrar(Long id) {
+    public Servico encontrar(Long id) {
         return repository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Serviço %d não encontrado.".formatted(id)));
     }

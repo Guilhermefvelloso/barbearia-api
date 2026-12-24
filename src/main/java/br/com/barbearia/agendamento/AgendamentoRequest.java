@@ -1,0 +1,28 @@
+package br.com.barbearia.agendamento;
+
+import java.time.LocalDateTime;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.fasterxml.jackson.annotation.OptBoolean;
+import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.NotNull;
+
+public record AgendamentoRequest(
+        @Schema(example = "1")
+        @NotNull(message = "Informe o cliente")
+        Long clienteId,
+
+        @Schema(example = "1")
+        @NotNull(message = "Informe o barbeiro")
+        Long barbeiroId,
+
+        @Schema(example = "1")
+        @NotNull(message = "Informe o serviço")
+        Long servicoId,
+
+        // Sem tolerância, para 30 de fevereiro ser recusado em vez de virar dia 28
+        @Schema(type = "string", example = "2027-01-15T14:00")
+        @JsonFormat(pattern = "uuuu-MM-dd'T'HH:mm", lenient = OptBoolean.FALSE)
+        @NotNull(message = "Informe a data e a hora")
+        LocalDateTime inicio) {
+}

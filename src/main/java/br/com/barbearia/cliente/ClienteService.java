@@ -51,7 +51,7 @@ public class ClienteService {
         repository.delete(encontrar(id));
     }
 
-    private Cliente encontrar(Long id) {
+    public Cliente encontrar(Long id) {
         return repository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Cliente %d não encontrado.".formatted(id)));
     }

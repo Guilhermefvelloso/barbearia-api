@@ -25,7 +25,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker = true)
-@Sql(statements = "TRUNCATE clientes, barbeiros, servicos RESTART IDENTITY")
+@Sql(statements = "TRUNCATE agendamentos, clientes, barbeiros, servicos RESTART IDENTITY")
 class ApiIntegracaoTest {
 
     @Container

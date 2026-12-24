@@ -19,6 +19,8 @@
 - **Clientes:** cadastro com telefone único, guardado só com números.
 - **Barbeiros:** cadastro com horário de início e fim do expediente.
 - **Serviços:** catálogo com duração em minutos e preço.
+- **Agendamentos:** marcação sem horários sobrepostos, com agenda do dia e cancelamento.
+- **Horários livres:** opções de 15 em 15 minutos, dentro do expediente do barbeiro.
 - **Erros claros:** a resposta mostra qual campo está errado e por quê.
 - **Documentação interativa:** todos os endpoints podem ser testados pelo Swagger.
 
@@ -49,6 +51,11 @@ flowchart LR
 | `PUT` | `/clientes/{id}` · `/barbeiros/{id}` · `/servicos/{id}` | Atualiza |
 | `DELETE` | `/clientes/{id}` | Exclui |
 | `DELETE` | `/barbeiros/{id}` · `/servicos/{id}` | Desativa, mantendo o registro |
+| `POST` | `/agendamentos` | Marca um horário |
+| `GET` | `/agendamentos?barbeiroId=1&data=2027-01-15` | Mostra a agenda do dia de um barbeiro |
+| `GET` | `/agendamentos/{id}` | Busca um |
+| `PATCH` | `/agendamentos/{id}/cancelar` | Cancela, mantendo o registro |
+| `GET` | `/barbeiros/{id}/horarios-livres?data=2027-01-15&servicoId=1` | Mostra os horários livres, de 15 em 15 minutos |
 
 ## 🚀 Como rodar
 
@@ -77,7 +84,7 @@ Os testes de integração criam um PostgreSQL descartável no Docker. Com o Dock
 ## 🗺️ Próximos passos
 
 - [x] Cadastros de clientes, barbeiros e serviços
-- [ ] Agendamento sem horários sobrepostos
-- [ ] Consulta de horários livres
+- [x] Agendamento sem horários sobrepostos
+- [x] Consulta de horários livres
 - [ ] Notificações
 - [ ] Login e interface web

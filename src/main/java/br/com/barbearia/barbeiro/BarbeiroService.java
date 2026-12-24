@@ -43,7 +43,7 @@ public class BarbeiroService {
         encontrar(id).desativar();
     }
 
-    private Barbeiro encontrar(Long id) {
+    public Barbeiro encontrar(Long id) {
         return repository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Barbeiro %d não encontrado.".formatted(id)));
     }
