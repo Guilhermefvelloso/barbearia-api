@@ -1,0 +1,62 @@
+package br.com.barbearia.cliente;
+
+import java.util.List;
+
+import br.com.barbearia.comum.ConflitoException;
+import br.com.barbearia.comum.RecursoNaoEncontradoException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@Transactional(readOnly = true)
+public class ClienteService {
+
+    private final ClienteRepository repository;
+
+    public ClienteService(ClienteRepository repository) {
+        this.repository = repository;
+    }
+
+    public List<ClienteResponse> listar() {
+        return repository.findAllByOrderByNomeAsc().stream().map(ClienteResponse::de).toList();
+    }
+
+    public ClienteResponse buscar(Long id) {
+        return ClienteResponse.de(encontrar(id));
+    }
+
+    @Transactional
+    public ClienteResponse cadastrar(ClienteRequest dados) {
+        String telefone = dados.telefoneSoComDigitos();
+        if (repository.existsByTelefone(telefone)) {
+            throw telefoneRepetido();
+        }
+        return ClienteResponse.de(repository.save(new Cliente(dados.nome().strip(), telefone)));
+    }
+
+    @Transactional
+    public ClienteResponse atualizar(Long id, ClienteRequest dados) {
+        Cliente cliente = encontrar(id);
+        String telefone = dados.telefoneSoComDigitos();
+        if (repository.existsByTelefoneAndIdNot(telefone, id)) {
+            throw telefoneRepetido();
+        }
+        // Dentro da transação, o JPA salva a alteração sozinho
+        cliente.atualizar(dados.nome().strip(), telefone);
+        return ClienteResponse.de(cliente);
+    }
+
+    @Transactional
+    public void excluir(Long id) {
+        repository.delete(encontrar(id));
+    }
+
+    private Cliente encontrar(Long id) {
+        return repository.findById(id)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Cliente %d não encontrado.".formatted(id)));
+    }
+
+    private ConflitoException telefoneRepetido() {
+        return new ConflitoException("Já existe um cliente com esse telefone.");
+    }
+}

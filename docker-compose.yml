@@ -1,0 +1,21 @@
+services:
+  banco:
+    image: postgres:17
+    container_name: barbearia-banco
+    environment:
+      POSTGRES_DB: barbearia
+      POSTGRES_USER: barbearia
+      POSTGRES_PASSWORD: barbearia
+    ports:
+      # Porta 5433 no computador, para não brigar com outro PostgreSQL na 5432
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - dados-banco:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U barbearia -d barbearia"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  dados-banco:
