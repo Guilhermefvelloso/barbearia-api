@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <circle cx="32" cy="7" r="6" fill="#c9a45c"/>
+  <path fill="#c9a45c" d="M17 12h30v6H17zM17 49h30v6H17zM24 55h16v6H24z"/>
+  <svg x="20" y="18" width="24" height="31" viewBox="0 0 24 31">
+    <path fill="#f2ebe1" d="M0 0h24v31H0z"/>
+    <path data-parte="listras" fill="#8a2a20" d="M0 0l24-14v9L0 9zM0 20L24 6v9L0 29zM0 40l24-14v9L0 49zM0 60l24-14v9L0 69z"/>
+    <path fill="#120a09" fill-opacity=".16" d="M16 0h8v31h-8z"/>
+  </svg>
+</svg>

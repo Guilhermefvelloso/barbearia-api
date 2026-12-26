@@ -13,3 +13,20 @@ spring:
 
 server:
   port: ${PORT:8080}
+
+barbearia:
+  # Aparecem no site. Escreva entre as aspas, e deixe vazio o que não quiser mostrar.
+  dados:
+    nome: ""
+    whatsapp: "" # com DDD, como (21) 99999-1234
+    endereco: ""
+    instagram: "" # como @barbearia
+  avisos:
+    # whatsapp, telegram ou nenhum. As chaves ficam só nas variáveis de ambiente, nunca neste arquivo.
+    canal: ${AVISO_CANAL:nenhum}
+    whatsapp:
+      telefone: ${AVISO_WHATSAPP_TELEFONE:}
+      chave: ${AVISO_WHATSAPP_CHAVE:}
+    telegram:
+      token: ${AVISO_TELEGRAM_TOKEN:}
+      chat-id: ${AVISO_TELEGRAM_CHAT:}

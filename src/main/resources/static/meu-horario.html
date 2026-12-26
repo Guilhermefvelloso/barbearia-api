@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Meu horário | Barbearia</title>
+  <meta name="description" content="Veja ou cancele o seu agendamento com o código e o telefone.">
+  <meta name="theme-color" content="#120a09">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/img/marca.svg" type="image/svg+xml">
+  <link rel="preload" href="/fontes/navalha.ttf" as="font" type="font/ttf" crossorigin>
+  <style>
+    /* Troca suave entre as páginas. Fica aqui, e não no CSS, para já valer no primeiro desenho da página. */
+    @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+  </style>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/agendar.css">
+  <script src="/js/gsap/gsap.min.js" defer></script>
+  <script src="/js/meu-horario.js" type="module"></script>
+  <script src="/js/barbearia.js" type="module"></script>
+</head>
+<body>
+  <a class="pular" href="#conteudo">Ir para o conteúdo</a>
+  <header class="topo solido">
+    <a class="marca" href="/" aria-label="Barbearia, página inicial"><img src="/img/marca.svg" alt="" width="32" height="32"><span>Barbearia</span></a>
+    <nav class="menu" aria-label="Principal">
+      <a href="/agenda.html">Agenda</a>
+      <a href="/cadastros.html">Cadastros</a>
+      <a class="so-largo" href="/meu-horario.html" aria-current="page">Meu horário</a>
+      <a class="botao" href="/agendar.html">Agendar<span class="so-largo"> horário</span></a>
+    </nav>
+  </header>
+
+  <main id="conteudo" class="agendar">
+    <section class="etapa" data-busca aria-labelledby="titulo-busca">
+      <h1 id="titulo-busca" class="titulo titulo-menor entra" tabindex="-1">Meu horário</h1>
+      <p class="etapa-dica">Veja ou cancele o seu agendamento com o código que apareceu na confirmação.</p>
+      <form class="contato" novalidate>
+        <div class="campo">
+          <label for="codigo">Código</label>
+          <input id="codigo" name="codigo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="30" required aria-describedby="codigo-erro codigo-dica">
+          <p class="campo-erro" id="codigo-erro"></p>
+          <p class="campo-dica" id="codigo-dica">São 10 letras e números. Perdeu o código? Fale com a barbearia.</p>
+        </div>
+        <div class="campo">
+          <label for="telefone">Telefone com DDD</label>
+          <input id="telefone" name="telefone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="(21) 99999-1234" required aria-describedby="telefone-erro telefone-dica">
+          <p class="campo-erro" id="telefone-erro"></p>
+          <p class="campo-dica" id="telefone-dica">O mesmo que você usou para agendar.</p>
+        </div>
+        <div data-aviso></div>
+        <button class="botao botao-grande" type="submit">Ver meu horário</button>
+      </form>
+    </section>
+
+    <section class="etapa" data-achado aria-labelledby="titulo-achado" hidden>
+      <h1 id="titulo-achado" class="titulo titulo-menor" tabindex="-1"></h1>
+      <div data-conteudo></div>
+    </section>
+  <noscript><p class="sem-js">Ative o JavaScript do navegador para ver o seu horário.</p></noscript>
+  </main>
+
+  <footer class="rodape">
+    <a class="marca" href="/" aria-label="Barbearia, página inicial"><img src="/img/marca.svg" alt="" width="32" height="32"><span>Barbearia</span></a>
+    <nav aria-label="Rodapé">
+      <ul>
+        <li><a href="/">Início</a></li>
+        <li><a href="/agendar.html">Agendar horário</a></li>
+        <li><a href="/meu-horario.html">Meu horário</a></li>
+        <li><a href="/agenda.html">Agenda</a></li>
+        <li><a href="/cadastros.html">Cadastros</a></li>
+      </ul>
+    </nav>
+  </footer>
+</body>
+</html>

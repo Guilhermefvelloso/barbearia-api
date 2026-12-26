@@ -2,6 +2,11 @@ package br.com.barbearia.agendamento;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import br.com.barbearia.barbeiro.Barbeiro;
 import br.com.barbearia.cliente.Cliente;
@@ -16,8 +21,11 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.BatchSize;
 
 @Entity
 @Table(name = "agendamentos")
@@ -39,6 +47,14 @@ public class Agendamento {
     @JoinColumn(name = "servico_id", nullable = false)
     private Servico servico;
 
+    /** Em grupos, para uma lista de agendamentos não fazer uma consulta por linha. */
+    @ManyToMany
+    @JoinTable(name = "agendamentos_adicionais",
+            joinColumns = @JoinColumn(name = "agendamento_id"),
+            inverseJoinColumns = @JoinColumn(name = "servico_id"))
+    @BatchSize(size = 50)
+    private Set<Servico> adicionais = new HashSet<>();
+
     @Column(nullable = false)
     private LocalDateTime inicio;
 
@@ -52,23 +68,41 @@ public class Agendamento {
     @Column(nullable = false, length = 20)
     private StatusAgendamento status = StatusAgendamento.AGENDADO;
 
+    /** Vazio em quem agendou antes de o código existir. */
+    @Column(name = "codigo_resumo", length = 64, unique = true)
+    private String codigoResumo;
+
     protected Agendamento() {
         // Exigido pelo JPA
     }
 
-    /** Copia a duração e o preço do serviço, para uma mudança futura nele não alterar o que foi combinado. */
-    public Agendamento(Cliente cliente, Barbeiro barbeiro, Servico servico, LocalDateTime inicio) {
+    /**
+     * O primeiro serviço é o principal e os outros são adicionais. Guarda a soma das durações e dos preços,
+     * para uma mudança futura nos serviços não alterar o que foi combinado.
+     */
+    public Agendamento(Cliente cliente, Barbeiro barbeiro, List<Servico> servicos, LocalDateTime inicio,
+            String codigo) {
         this.cliente = cliente;
         this.barbeiro = barbeiro;
-        this.servico = servico;
+        this.servico = servicos.getFirst();
+        this.adicionais.addAll(servicos.subList(1, servicos.size()));
         this.inicio = inicio;
-        this.fim = inicio.plusMinutes(servico.getDuracaoMinutos());
-        this.preco = servico.getPreco();
+        this.fim = inicio.plusMinutes(somarMinutos(servicos));
+        this.preco = servicos.stream().map(Servico::getPreco).reduce(BigDecimal.ZERO, BigDecimal::add);
+        this.codigoResumo = Codigo.resumir(codigo);
+    }
+
+    static int somarMinutos(List<Servico> servicos) {
+        return servicos.stream().mapToInt(Servico::getDuracaoMinutos).sum();
     }
 
     /** Horários encostados não se sobrepõem: um pode começar na hora em que o outro termina. */
     public boolean sobrepoe(LocalDateTime outroInicio, LocalDateTime outroFim) {
         return inicio.isBefore(outroFim) && fim.isAfter(outroInicio);
+    }
+
+    public boolean comecouAntesDe(LocalDateTime agora) {
+        return inicio.isBefore(agora);
     }
 
     public void cancelar() {
@@ -92,6 +126,17 @@ public class Agendamento {
 
     public Servico getServico() {
         return servico;
+    }
+
+    public List<Servico> getAdicionais() {
+        return adicionais.stream().sorted(Servico.POR_NOME).toList();
+    }
+
+    /** O principal primeiro, como em "Corte + Barba + Sobrancelha". */
+    public String getNomesDosServicos() {
+        return Stream.concat(Stream.of(servico), getAdicionais().stream())
+                .map(Servico::getNome)
+                .collect(Collectors.joining(" + "));
     }
 
     public LocalDateTime getInicio() {

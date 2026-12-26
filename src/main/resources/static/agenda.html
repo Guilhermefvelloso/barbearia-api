@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Agenda | Barbearia</title>
+  <meta name="description" content="Agendamentos de todos os barbeiros, por dia.">
+  <meta name="theme-color" content="#120a09">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/img/marca.svg" type="image/svg+xml">
+  <link rel="preload" href="/fontes/navalha.ttf" as="font" type="font/ttf" crossorigin>
+  <style>
+    /* Troca suave entre as páginas. Fica aqui, e não no CSS, para já valer no primeiro desenho da página. */
+    @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+  </style>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/painel.css">
+  <script src="/js/gsap/gsap.min.js" defer></script>
+  <script src="/js/agenda.js" type="module"></script>
+  <script src="/js/barbearia.js" type="module"></script>
+</head>
+<body>
+  <a class="pular" href="#conteudo">Ir para o conteúdo</a>
+  <header class="topo solido">
+    <a class="marca" href="/" aria-label="Barbearia, página inicial"><img src="/img/marca.svg" alt="" width="32" height="32"><span>Barbearia</span></a>
+    <nav class="menu" aria-label="Principal">
+      <a href="/agenda.html" aria-current="page">Agenda</a>
+      <a href="/cadastros.html">Cadastros</a>
+      <a class="so-largo" href="/meu-horario.html">Meu horário</a>
+      <a class="botao" href="/agendar.html">Agendar<span class="so-largo"> horário</span></a>
+    </nav>
+  </header>
+
+  <main id="conteudo" class="painel">
+    <div class="agenda-topo entra">
+      <h1 class="titulo titulo-menor" tabindex="-1">Agenda</h1>
+      <p class="totais" hidden></p>
+    </div>
+
+    <div class="filtros entra" hidden>
+      <fieldset class="escolhas">
+        <legend>Período</legend>
+        <div data-periodos></div>
+      </fieldset>
+      <div class="navegar-data">
+        <button class="botao botao-contorno" type="button" data-dia="-1" aria-label="Dia anterior">‹</button>
+        <div class="campo"><label class="so-leitor" for="data">Escolher outra data</label><input id="data" type="date"></div>
+        <button class="botao botao-contorno" type="button" data-dia="1" aria-label="Próximo dia">›</button>
+      </div>
+      <fieldset class="escolhas">
+        <legend>Barbeiro</legend>
+        <div data-barbeiros></div>
+      </fieldset>
+      <div class="novidades">
+        <p role="status" data-ao-vivo></p>
+        <button class="botao-texto" type="button" data-som></button>
+        <p data-som-bloqueado hidden>Clique em qualquer lugar da página para o navegador liberar o som.</p>
+        <button class="botao-texto" type="button" data-vistos hidden>Marcar novos como vistos</button>
+      </div>
+    </div>
+
+    <div data-agenda></div>
+  <noscript><p class="sem-js">Ative o JavaScript do navegador para ver os horários e agendar.</p></noscript>
+  </main>
+
+  <footer class="rodape">
+    <a class="marca" href="/" aria-label="Barbearia, página inicial"><img src="/img/marca.svg" alt="" width="32" height="32"><span>Barbearia</span></a>
+    <nav aria-label="Rodapé">
+      <ul>
+        <li><a href="/">Início</a></li>
+        <li><a href="/agendar.html">Agendar horário</a></li>
+        <li><a href="/meu-horario.html">Meu horário</a></li>
+        <li><a href="/agenda.html">Agenda</a></li>
+        <li><a href="/cadastros.html">Cadastros</a></li>
+      </ul>
+    </nav>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <path data-parte="sobrancelha" fill="#c9a45c" d="M3 29C4 14 18 4 34 5c13 1 23 9 27 21-9-8-18-10-28-9-9 1-15 4-20 12-4 6-10 5-10 0z"/>
+  <path fill="#f2ebe1" d="M6 45q12-15 26-15t26 15Q46 59 32 59T6 45z"/>
+  <g data-parte="iris">
+    <circle cx="32" cy="44" r="10" fill="#2b1b18"/>
+    <circle cx="36" cy="40" r="3" fill="#f2ebe1"/>
+  </g>
+</svg>

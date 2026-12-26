@@ -1,0 +1,217 @@
+.agendar { padding: calc(var(--topo) + clamp(1.2rem, 3vw, 2.4rem)) var(--margem) 5rem; }
+
+/* Progresso: um pente em que cada etapa é um dente comprido */
+@property --dente-da-etapa { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --dentes-seguintes { syntax: "<color>"; inherits: true; initial-value: transparent; }
+
+.progresso ol { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.progresso li { --dente-da-etapa: var(--dente); --dentes-seguintes: var(--dente); transition: --dente-da-etapa .4s, --dentes-seguintes .4s .1s; }
+.progresso .feita { --dente-da-etapa: var(--latao); --dentes-seguintes: var(--latao); }
+.progresso .atual { --dente-da-etapa: var(--latao-claro); }
+.progresso button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--camisa-suave);
+  text-align: left;
+  cursor: pointer;
+}
+.progresso button::before {
+  content: "";
+  display: block;
+  height: 2.4rem;
+  border-top: 5px solid var(--laca-alta);
+  background:
+    linear-gradient(var(--dente-da-etapa) 0 0) 0 0 / 3px 100% no-repeat,
+    repeating-linear-gradient(90deg, var(--dentes-seguintes) 0 3px, transparent 3px 20%) 0 0 / 100% 55% no-repeat;
+}
+.progresso button[disabled] { cursor: default; }
+.progresso span { display: block; padding: .35rem 0 .3rem; font-size: .9375rem; }
+.progresso .atual span { color: var(--camisa); font-weight: 650; }
+.progresso-texto { display: none; }
+
+.agendar-corpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(16rem, 20rem);
+  align-items: start;
+  gap: clamp(2rem, 5vw, 5rem);
+  margin-top: clamp(1.4rem, 3vw, 2.4rem);
+}
+.etapas { min-height: 62svh; }
+.etapa > :is(h1, h2) { margin-bottom: 1.1rem; }
+.etapa-dica { max-width: 38rem; margin-bottom: 1.2rem; color: var(--camisa-suave); }
+.etapa [data-aviso]:not(:empty) { margin-bottom: 1.4rem; }
+.voltar { margin-top: 1.6rem; }
+
+/* Serviço e barbeiro */
+.escolhas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: .8rem; }
+.escolha {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: space-between;
+  align-items: baseline;
+  gap: .5rem 1rem;
+  width: 100%;
+  height: 100%;
+  min-height: 9.4rem;
+  padding: 1.1rem 1.2rem 1rem;
+  border: 0;
+  border-radius: 2px;
+  background: var(--laca);
+  box-shadow: inset 0 2px 0 var(--risco);
+  color: var(--camisa-suave);
+  text-align: left;
+  cursor: pointer;
+}
+.escolha b { grid-column: 1 / -1; color: var(--camisa); font: 400 3.5rem/1 var(--letreiro); text-transform: uppercase; overflow-wrap: anywhere; }
+.escolha-preco { color: var(--latao-claro); font-weight: 600; }
+/* Com o desenho ao lado, a letra diminui só o necessário para a maior palavra caber */
+.escolhas li { container-type: inline-size; }
+.escolha .com-icone { grid-column: 1 / -1; }
+.escolha .com-icone b { min-width: 0; font-size: clamp(1.6rem, calc((100cqi - 6.7rem - var(--caixa, 0rem)) / (var(--letras) * .4)), 3.5rem); }
+.escolha .icone { width: 3.4rem; }
+.escolha[disabled] { opacity: .4; cursor: default; }
+
+/* Adicionais: a caixinha fica no canto do cartão, e o total acompanha a lista no fim da tela, sem cobrir o cartão em foco */
+.escolha:has(.caixinha) { --caixa: 1.85rem; scroll-margin-bottom: 7.5rem; }
+.escolha .caixinha { align-self: start; margin-left: auto; }
+.escolhas + .etapa-dica { margin: 1rem 0 0; }
+.soma {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 1.2rem;
+  padding: .8rem 0 calc(.8rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--risco);
+  background: var(--fundo);
+}
+.soma p { display: flex; flex-wrap: wrap; gap: 0 1.6rem; color: var(--latao-claro); font: 400 2.8rem/1.1 var(--letreiro); text-transform: uppercase; }
+
+/* Data */
+.dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(.35rem, .9vw, .7rem); }
+.dia {
+  display: grid;
+  justify-items: center;
+  width: 100%;
+  padding: .75rem 0 .8rem;
+  border: 0;
+  border-radius: 2px;
+  background: var(--laca);
+  color: var(--camisa-suave);
+  font-size: .875rem;
+  line-height: 1.3;
+  cursor: pointer;
+}
+.dia b { color: var(--latao-claro); font: 400 2.7rem/1.1 var(--letreiro); }
+/* Os dias com vaga têm um fio dourado em cima. Os lotados ficam apagados e riscados. */
+.dia:not([disabled]) { box-shadow: inset 0 3px 0 var(--latao); }
+.dia[disabled] { background: none; opacity: .5; cursor: default; }
+.dia[disabled] b { color: inherit; text-decoration: line-through; text-decoration-thickness: 2px; }
+.outra-data { display: flex; flex-wrap: wrap; align-items: start; gap: .8rem; margin-top: 1.8rem; }
+.outra-data .campo { flex: 0 1 13rem; }
+.outra-data .botao { min-height: 3.1rem; margin-top: 1.95rem; }
+
+/* Horário: cada linha tem os quartos de hora na mesma coluna */
+.periodo + .periodo { margin-top: 1.8rem; }
+.periodo h3 { margin-bottom: .7rem; font-size: 1.0625rem; font-weight: 600; }
+.horarios { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: .5rem; }
+.horario {
+  min-height: 2.9rem;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: var(--laca);
+  color: var(--camisa);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.ocupado { background: linear-gradient(var(--dente) 0 0) center / .9rem 2px no-repeat; }
+
+.escolha[aria-pressed="true"], .dia[aria-pressed="true"], .horario[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--latao); }
+
+/* Contato */
+.contato { display: grid; justify-items: start; gap: 1.3rem; }
+.contato .campo { width: min(100%, 27rem); }
+
+/* Revisão */
+.revisao { max-width: 44rem; margin-bottom: 1.8rem; border-top: 1px solid var(--risco); }
+.revisao > div { display: grid; grid-template-columns: 8rem minmax(0, 1fr); align-items: center; border-bottom: 1px solid var(--risco); }
+.revisao dt { color: var(--camisa-suave); }
+.revisao dd { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 3.5rem; padding: .6rem 0; line-height: 1.4; font-size: 1.125rem; font-weight: 550; overflow-wrap: anywhere; }
+.revisao .botao-texto { flex: none; font-size: 1rem; font-weight: 400; }
+.varios { display: flex; flex-wrap: wrap; gap: .3rem 1.4rem; }
+
+/* Seu horário */
+.ficha { position: sticky; top: calc(var(--topo) + 1.5rem); padding: 1.3rem 1.4rem .7rem; background: var(--laca); box-shadow: inset 0 3px 0 var(--latao); }
+.ficha h2 { margin-bottom: .4rem; font: 400 2.2rem/1.1 var(--letreiro); text-transform: uppercase; }
+.ficha li + li { border-top: 1px solid var(--risco); }
+.ficha li > * { display: block; width: 100%; min-height: 3.6rem; padding: .6rem 0 .7rem; border: 0; background: none; text-align: left; line-height: 1.4; }
+.ficha button { cursor: pointer; }
+.ficha .com-icone { display: flex; }
+.ficha span span { display: block; }
+.ficha .rotulo { color: var(--camisa-suave); font-size: .9375rem; }
+.ficha .valor { font-weight: 600; overflow-wrap: anywhere; }
+.ficha .falta { color: var(--camisa-suave); }
+
+[data-atual="confirmacao"] .agendar-corpo, [data-atual="pronto"] .agendar-corpo { grid-template-columns: minmax(0, 1fr); }
+[data-atual="confirmacao"] .ficha, [data-atual="pronto"] .ficha { display: none; }
+
+/* Pronto */
+.pronto { display: grid; grid-template-columns: auto minmax(19rem, 1fr); align-items: end; gap: 2rem clamp(2rem, 6vw, 6rem); }
+.pronto h2 { max-width: 3.6em; margin: .16em 0 0; font-size: min(14vw, 27svh); }
+.pronto-acoes { display: flex; flex-wrap: wrap; gap: .8rem; }
+.codigo { max-width: 44rem; margin-bottom: 1.2rem; padding: 1.1rem 1.4rem 1.2rem; background: var(--laca); box-shadow: inset 0 3px 0 var(--latao); color: var(--camisa-suave); }
+.codigo > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem 1rem; margin-bottom: .8rem; }
+.codigo b { color: var(--camisa); font-size: clamp(1.7rem, 8vw, 2.2rem); font-weight: 650; letter-spacing: .04em; line-height: 1.3; user-select: all; }
+.codigo a { white-space: nowrap; }
+#codigo { text-transform: uppercase; letter-spacing: .05em; }
+
+@media (hover: hover) {
+  .escolha, .dia, .horario { transition: background-color .15s; }
+  :is(.escolha, .dia, .horario):not([disabled]):hover { background: var(--laca-alta); }
+  .progresso button:not([disabled]):hover, .ficha button:hover .valor { color: var(--latao-claro); }
+}
+
+@media (max-width: 60rem) {
+  .agendar-corpo { grid-template-columns: minmax(0, 1fr); gap: 1.3rem; }
+  /* No celular, a ficha vira uma linha com o que já foi escolhido */
+  .ficha { position: static; order: -1; padding: 0; background: none; box-shadow: none; }
+  .ficha h2, .ficha .rotulo, .ficha li:not(.cheia) { display: none; }
+  .ficha ul { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .ficha li + li { border: 0; }
+  .ficha li > * { min-height: 2.75rem; padding: .4rem .9rem; background: var(--laca); }
+  .ficha .com-icone { gap: .5rem; padding-left: .6rem; }
+  .ficha .icone { width: 1.75rem; }
+  .ficha:not(:has(.cheia)) { display: none; }
+  .pronto { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 44rem) {
+  .progresso span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .progresso button { min-height: 2.75rem; }
+  .progresso-texto { display: block; color: var(--camisa-suave); font-size: .9375rem; }
+  .escolha { min-height: 0; padding: .85rem 1.1rem; }
+  .escolha b { font-size: 2.6rem; }
+  .escolha .com-icone b { font-size: clamp(1.6rem, calc((100cqi - 5.9rem - var(--caixa, 0rem)) / (var(--letras) * .4)), 2.6rem); }
+  .escolha .icone { width: 2.75rem; }
+  .soma p { display: grid; font-size: 2.1rem; }
+  .dia b { font-size: 2.1rem; }
+  .horarios { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .contato .botao, .etapa [data-confirmar], .pronto-acoes .botao { width: 100%; }
+  .outra-data .campo { flex: 1 1 9rem; }
+  .revisao > div { grid-template-columns: 5.6rem minmax(0, 1fr); }
+  .pronto h2 { font-size: min(calc((100vw - 2 * var(--margem)) / 3.35), 20svh); }
+}
+
+/* Celular deitado: o total fica mais baixo, para sobrar tela para os cartões */
+@media (max-height: 30rem) {
+  .soma { padding-block: .4rem calc(.4rem + env(safe-area-inset-bottom)); }
+  .soma p { display: flex; font-size: 2.1rem; }
+  .soma .botao { min-height: 2.75rem; padding-block: 0; }
+}

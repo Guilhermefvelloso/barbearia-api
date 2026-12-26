@@ -1,0 +1,206 @@
+/* Cortina: a tela é cortada ao meio e se abre */
+.cortina { display: none; position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+.com-cortina .cortina { display: block; animation: sumir 0s linear 4s forwards; }
+.cortina i { position: absolute; inset: 0 0 auto; height: 50.2%; background: var(--fundo); }
+.cortina i + i { inset: auto 0 0; }
+.cortina b { position: absolute; inset: calc(50% - 1px) 0 auto; height: 2px; background: linear-gradient(90deg, transparent, var(--latao) 20%, var(--latao-claro) 50%, var(--latao) 80%, transparent); transform: scaleX(0); }
+
+/* Se o script falhar, o texto aparece mesmo assim */
+.preparando .abertura-texto { visibility: hidden; animation: surgir 0s linear 4s forwards; }
+@keyframes surgir { to { visibility: visible; } }
+@keyframes sumir { to { visibility: hidden; } }
+
+.abertura {
+  position: relative;
+  display: grid;
+  align-items: end;
+  min-height: 100svh;
+  overflow: hidden;
+  isolation: isolate;
+}
+.abertura-filme { position: absolute; inset: 0; z-index: -2; will-change: transform; }
+.abertura-filme img, .abertura-filme video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 36% 50%;
+}
+.abertura-filme video { opacity: 0; transition: opacity 1s; }
+.abertura-filme.rodando video { opacity: 1; }
+.abertura-sombra {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(to top, var(--fundo) 0, rgb(18 10 9 / .84) 26%, rgb(18 10 9 / .5) 56%, rgb(18 10 9 / .22) 74%, rgb(18 10 9 / .74) 100%),
+    linear-gradient(to right, rgb(18 10 9 / .3), transparent 55%, rgb(18 10 9 / .3));
+}
+
+.abertura-texto {
+  display: grid;
+  grid-template-columns: auto 18rem;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1.8rem clamp(2rem, 5vw, 5rem);
+  padding: calc(var(--topo) + min(3rem, 4svh)) var(--margem) clamp(1.4rem, 7svh, 4.75rem);
+}
+.abertura h1 { max-width: 4.36em; font-size: min(calc((95vw - 2 * var(--margem) - 18rem) / 4.3), 27svh); }
+.abertura .metade { will-change: transform; }
+.abertura-acao { display: grid; justify-items: start; gap: 1.3rem; padding-bottom: .4rem; font-size: 1.25rem; line-height: 1.45; text-wrap: balance; }
+
+.ja-agendou { margin: -.35rem 0; padding: .65rem 0; color: var(--camisa); font-size: 1.0625rem; text-decoration-color: var(--latao); }
+
+.filme-controle {
+  position: absolute;
+  inset: calc(var(--topo) + .5rem) var(--margem) auto auto;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(18 10 9 / .62);
+  cursor: pointer;
+}
+.filme-controle::before {
+  content: "";
+  position: absolute;
+  inset: 32% 36%;
+  border: solid var(--camisa);
+  border-width: 0 3px;
+}
+.filme-controle.parado::before {
+  inset: 30% 30% 30% 38%;
+  border: 0;
+  background: var(--camisa);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+/* Seções */
+.secao { padding: clamp(3rem, 6vw, 5.5rem) var(--margem) 0; }
+
+.servicos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.6fr); gap: 1.2rem clamp(2rem, 4vw, 4rem); align-items: start; padding-top: clamp(2.2rem, 4.5vw, 4rem); }
+.servicos .titulo { position: sticky; top: calc(var(--topo) + 1rem); }
+
+/* Seção sem cadastros: título de um lado, aviso do outro, nas mesmas colunas */
+.secao:has(.estado-vazio) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: .4rem clamp(2rem, 4vw, 4rem); align-items: center; }
+.secao:has(.estado-vazio) .barbeiros-topo { margin: 0; }
+/* O desenho espera parado até a pessoa chegar nele */
+.estado-vazio.esperando :is(img, .entra) { animation-play-state: paused; }
+
+.placas { display: flex; flex-wrap: wrap; gap: 1rem; }
+.placas li { flex: 1 1 22rem; container-type: inline-size; perspective: 1100px; }
+.placa {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.2rem;
+  height: 100%;
+  min-height: 20rem;
+  padding: 1.3rem 1.4rem 1.4rem;
+  background: var(--laca);
+  box-shadow: inset 0 2px 0 var(--risco);
+  color: var(--camisa);
+  text-decoration: none;
+}
+.placa::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(22rem circle at var(--luz-x, 50%) var(--luz-y, 50%), rgb(242 221 164 / .22), transparent 70%);
+  opacity: 0;
+  transition: opacity .35s;
+}
+.placa > * { position: relative; }
+.placa-dados { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.placa-dados span:last-child { color: var(--latao-claro); font: 400 2.6rem/1 var(--letreiro); }
+.placa-nome { display: flex; align-items: end; justify-content: space-between; gap: 1rem; margin-top: auto; }
+.placa .corte { min-width: 0; font-size: clamp(2rem, calc((100cqi - 10.3rem) / (var(--letras) * .39)), 7.4rem); line-height: 1; overflow-wrap: anywhere; }
+.placa .icone { width: 6.5rem; }
+.placa .palavra { white-space: normal; }
+.placa-agendar { color: var(--latao-claro); text-decoration: underline; text-decoration-color: var(--risco); text-underline-offset: .35em; }
+
+.barbeiros-topo { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .5rem 3rem; margin-bottom: 1.6rem; }
+.barbeiros-topo p { max-width: 24rem; padding-bottom: 1.2rem; color: var(--camisa-suave); }
+.barbeiro {
+  display: grid;
+  grid-template-columns: minmax(13rem, 1fr) minmax(0, 3fr) auto;
+  align-items: end;
+  gap: 1.2rem clamp(1.5rem, 4vw, 4rem);
+  padding: 2.2rem 0 1.9rem;
+  border-top: 1px solid var(--risco);
+}
+.barbeiro h3 { font: 400 clamp(3.2rem, 5.4vw, 4.8rem)/1.08 var(--letreiro); text-transform: uppercase; overflow-wrap: anywhere; }
+.barbeiro p { color: var(--camisa-suave); }
+
+/* Fecho */
+.fecho {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 74svh;
+  margin-top: clamp(2.5rem, 4vw, 3.5rem);
+  padding: 4rem var(--margem);
+  overflow: hidden;
+  clip-path: inset(1px 0); /* a foto se move em camada própria e vazava uma linha fina na borda */
+  isolation: isolate;
+  text-align: center;
+}
+.fecho::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(var(--fundo), rgb(18 10 9 / .66) 22% 76%, var(--fundo));
+}
+.fecho-imagem { position: absolute; inset: -14% 0; z-index: -2; width: 100%; height: 128%; object-fit: cover; object-position: 40% 50%; }
+.fecho-texto { display: grid; justify-items: center; gap: 2.4rem; }
+.fecho h2 { font-size: min(17vw, 30svh); }
+
+.sem-js { padding: 2rem var(--margem); }
+
+@media (max-width: 60rem) {
+  .servicos, .secao:has(.estado-vazio) { grid-template-columns: minmax(0, 1fr); }
+  .servicos .titulo { position: static; }
+  .barbeiro { grid-template-columns: minmax(0, 1fr) auto; }
+  .barbeiro .pente { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* Texto e botão embaixo do título, menos no celular deitado, que não tem altura para isso */
+@media (max-width: 60rem) and (min-height: 30rem) {
+  .abertura-texto { grid-template-columns: minmax(0, 1fr); }
+  .abertura h1 { font-size: min(calc((100vw - 2 * var(--margem)) / 4.3), 25svh); }
+}
+
+@media (max-width: 44rem) {
+  .abertura-texto { grid-template-columns: minmax(0, 1fr); }
+  .abertura h1 { max-width: 2.95em; font-size: min(calc((100vw - 2 * var(--margem)) / 2.86), 20svh); }
+  .abertura-acao { font-size: 1.125rem; }
+  .abertura-acao .botao, .fecho .botao { width: 100%; }
+  .abertura-sombra {
+    background: linear-gradient(to top, var(--fundo) 4%, rgb(18 10 9 / .84) 38%, rgb(18 10 9 / .56) 66%, rgb(18 10 9 / .38) 82%, rgb(18 10 9 / .7) 100%);
+  }
+  .placa {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: .3rem 1rem;
+    min-height: 0;
+    padding: 1.1rem 1.2rem 1.2rem;
+  }
+  .placa-nome { grid-area: 1 / 1; flex-direction: row-reverse; align-items: center; justify-content: start; gap: .8rem; margin: 0; }
+  .placa .corte { font-size: clamp(1.5rem, calc((100cqi - 13.4rem) / (var(--letras) * .39)), 4rem); }
+  .placa .icone { width: 3rem; }
+  .placa-dados { grid-area: 1 / 2 / 3 / 3; flex-direction: column-reverse; align-items: flex-end; gap: .45rem; }
+  .barbeiro { padding: 1.7rem 0 1.4rem; }
+  .fecho { min-height: 64svh; }
+  .fecho h2 { max-width: 2.9em; font-size: min(calc((100vw - 2 * var(--margem)) / 2.55), 24svh); }
+  .fecho-texto { width: 100%; }
+}
+
+@media (hover: hover) {
+  .placa-agendar { transition: text-decoration-color .2s; }
+  .placa:hover .placa-agendar { text-decoration-color: currentColor; }
+  .placa:hover::before { opacity: 1; }
+}

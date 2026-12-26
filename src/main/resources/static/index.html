@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Barbearia</title>
+  <meta name="description" content="Escolha o serviço, o barbeiro e um horário livre, e agende pelo site.">
+  <meta name="theme-color" content="#120a09">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/img/marca.svg" type="image/svg+xml">
+  <link rel="preload" href="/fontes/navalha.ttf" as="font" type="font/ttf" crossorigin>
+  <style>
+    /* Troca suave entre as páginas. Fica aqui, e não no CSS, para já valer no primeiro desenho da página. */
+    @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+  </style>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/inicio.css">
+  <link rel="preload" href="/img/capa.jpg" as="image" fetchpriority="high">
+  <script>
+    // Decide antes de desenhar a tela, para o título não aparecer e sumir
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.documentElement.classList.add('preparando');
+      try {
+        // A cortina é só para quem chega de fora. Entre as páginas do site, a troca já é suave.
+        const deFora = !document.referrer.startsWith(location.origin);
+        if (deFora && !sessionStorage.getItem('abertura')) document.documentElement.classList.add('com-cortina');
+        sessionStorage.setItem('abertura', 'vista');
+      } catch { /* navegação privada: segue sem a cortina */ }
+    }
+  </script>
+  <script src="/js/gsap/gsap.min.js" defer></script>
+  <script src="/js/gsap/ScrollTrigger.min.js" defer></script>
+  <script src="/js/gsap/SplitText.min.js" defer></script>
+  <script src="/js/inicio.js" type="module"></script>
+  <script src="/js/barbearia.js" type="module"></script>
+</head>
+<body>
+  <a class="pular" href="#conteudo">Ir para o conteúdo</a>
+  <header class="topo">
+    <a class="marca" href="/" aria-label="Barbearia, página inicial"><img src="/img/marca.svg" alt="" width="32" height="32"><span>Barbearia</span></a>
+    <nav class="menu" aria-label="Principal">
+      <a href="/agenda.html">Agenda</a>
+      <a href="/cadastros.html">Cadastros</a>
+      <a class="so-largo" href="/meu-horario.html">Meu horário</a>
+      <a class="botao" href="/agendar.html">Agendar<span class="so-largo"> horário</span></a>
+    </nav>
+  </header>
+  <div class="cortina" aria-hidden="true"><i></i><i></i><b></b></div>
+
+  <main id="conteudo">
+    <section class="abertura" aria-labelledby="titulo">
+      <div class="abertura-filme">
+        <img src="/img/capa.jpg" alt="" width="1920" height="1080">
+        <video muted loop playsinline preload="none" aria-hidden="true" tabindex="-1">
+          <source src="/videos/hero.mp4" type="video/mp4">
+        </video>
+      </div>
+      <div class="abertura-sombra"></div>
+      <div class="abertura-texto">
+        <h1 id="titulo" class="corte">Corte com hora marcada</h1>
+        <div class="abertura-acao">
+          <p>Escolha o serviço, o barbeiro e um horário livre.</p>
+          <a class="botao botao-grande" href="/agendar.html">Agendar horário</a>
+          <a class="ja-agendou" href="/meu-horario.html">Já agendou? Veja ou cancele</a>
+        </div>
+      </div>
+      <button class="filme-controle" type="button" hidden><span class="so-leitor">Pausar vídeo</span></button>
+    </section>
+
+    <section class="secao servicos" aria-labelledby="titulo-servicos">
+      <h2 id="titulo-servicos" class="titulo">Serviços</h2>
+      <div data-servicos></div>
+    </section>
+
+    <section class="secao barbeiros" aria-labelledby="titulo-barbeiros">
+      <div class="barbeiros-topo">
+        <h2 id="titulo-barbeiros" class="titulo">Barbeiros</h2>
+        <p data-legenda hidden>Cada dente do pente vale 15 minutos. Em dourado, o expediente de cada barbeiro.</p>
+      </div>
+      <div data-barbeiros></div>
+    </section>
+
+    <section class="fecho" aria-labelledby="titulo-fecho">
+      <img class="fecho-imagem" src="/img/capa.jpg" alt="" width="1920" height="1080" loading="lazy">
+      <div class="fecho-texto">
+        <h2 id="titulo-fecho" class="corte">Falta só a hora</h2>
+        <a class="botao botao-grande" href="/agendar.html">Agendar horário</a>
+      </div>
+    </section>
+  <noscript><p class="sem-js">Ative o JavaScript do navegador para ver os horários e agendar.</p></noscript>
+  </main>
+
+  <footer class="rodape">
+    <a class="marca" href="/" aria-label="Barbearia, página inicial"><img src="/img/marca.svg" alt="" width="32" height="32"><span>Barbearia</span></a>
+    <nav aria-label="Rodapé">
+      <ul>
+        <li><a href="/">Início</a></li>
+        <li><a href="/agendar.html">Agendar horário</a></li>
+        <li><a href="/meu-horario.html">Meu horário</a></li>
+        <li><a href="/agenda.html">Agenda</a></li>
+        <li><a href="/cadastros.html">Cadastros</a></li>
+      </ul>
+    </nav>
+  </footer>
+</body>
+</html>

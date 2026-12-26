@@ -2,8 +2,10 @@ package br.com.barbearia.agendamento;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -13,7 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @Tag(name = "Agendamentos")
 @RestController
-@RequestMapping("/barbeiros/{id}/horarios-livres")
+@RequestMapping("/barbeiros/{id}")
 public class HorarioLivreController {
 
     private final AgendamentoService service;
@@ -22,10 +24,21 @@ public class HorarioLivreController {
         this.service = service;
     }
 
-    @GetMapping
+    @GetMapping("/horarios-livres")
     public List<HorarioLivreResponse> listar(@PathVariable Long id,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate data,
-            @RequestParam Long servicoId) {
-        return service.listarHorariosLivres(id, data, servicoId);
+            @RequestParam Long servicoId,
+            @RequestParam(defaultValue = "") Set<@NotNull Long> adicionalIds) {
+        return service.listarHorariosLivres(id, data, servicoId, adicionalIds);
+    }
+
+    /** Os dias do período que ainda têm algum horário livre, com o inicial e o final incluídos. */
+    @GetMapping("/dias-livres")
+    public List<LocalDate> listarDias(@PathVariable Long id,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
+            @RequestParam Long servicoId,
+            @RequestParam(defaultValue = "") Set<@NotNull Long> adicionalIds) {
+        return service.listarDiasLivres(id, de, ate, servicoId, adicionalIds);
     }
 }

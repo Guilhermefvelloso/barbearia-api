@@ -13,11 +13,10 @@ public record ClienteRequest(
 
         @Schema(example = "(21) 99999-1234")
         @NotBlank(message = "Informe o telefone")
-        @Pattern(regexp = "\\(?\\d{2}\\)? ?\\d{4,5}-?\\d{4}", message = "Use DDD + número, como (21) 99999-1234")
+        @Pattern(regexp = Telefone.FORMATO, message = Telefone.DICA)
         String telefone) {
 
-    /** Guarda só os números, para (21) 99999-1234 e 21999991234 serem o mesmo telefone. */
     String telefoneSoComDigitos() {
-        return telefone.replaceAll("\\D", "");
+        return Telefone.soDigitos(telefone);
     }
 }

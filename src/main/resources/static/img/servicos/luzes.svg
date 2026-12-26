@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <path fill="#f2ebe1" d="M22 24h24c0 6 7 10 7 13 0 2-3 2-4 2 1 2 1 4-1 5 1 6-1 9-8 9-2 0-3 0-4 1v9H15V44z"/>
+  <circle cx="26" cy="38" r="4" fill="#bdaea0"/>
+  <circle cx="42" cy="33" r="2.2" fill="#2b1b18"/>
+  <path fill="#8a2a20" d="M47 25c9-2 12-13 5-18C40-1 18 0 9 12 1 23 4 40 12 50l9-3c-2-5-1-11 4-14l2-7c7 1 14 1 20-1z"/>
+  <path data-parte="mecha" fill="#f2dda4" d="M55 14C42 6 25 7 16 20c-6 9-5 19-1 28l-4 1C4 38 4 24 12 15 22 3 41 2 54 9z"/>
+  <path data-parte="mecha" fill="#f2dda4" d="M50 22c-9-5-19-5-25 3-4 5-6 10-5 16l-4 2c-1-9 1-17 7-23 7-7 19-7 29-2z"/>
+</svg>

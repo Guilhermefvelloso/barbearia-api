@@ -39,6 +39,18 @@ class ClienteServiceTest {
     }
 
     @Test
+    void reconheceQuemJaTemCadastroPeloTelefone() {
+        Cliente joao = new Cliente("João", "21999991234");
+        when(repository.findByTelefone("21999991234")).thenReturn(Optional.of(joao));
+
+        Cliente encontrado = service.encontrarOuCadastrar(new ClienteRequest("Outro nome", "(21) 99999-1234"));
+
+        assertThat(encontrado).isSameAs(joao);
+        assertThat(encontrado.getNome()).isEqualTo("João");
+        verify(repository, never()).save(any(Cliente.class));
+    }
+
+    @Test
     void avisaQuandoNaoEncontra() {
         when(repository.findById(99L)).thenReturn(Optional.empty());
 

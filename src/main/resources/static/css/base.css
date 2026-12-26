@@ -1,0 +1,389 @@
+/* Cores tiradas do vídeo: laca bordô da máquina, latão, camisa branca. */
+@font-face {
+  font-family: "Navalha";
+  src: url("/fontes/navalha.ttf") format("truetype");
+  font-display: block;
+}
+
+:root {
+  color-scheme: dark;
+  --fundo: #120a09;
+  --laca: #1f1311;
+  --laca-alta: #2b1b18;
+  --bordo: #8a2a20;
+  --bordo-claro: #f0a79b;
+  --latao: #c9a45c;
+  --latao-claro: #f2dda4;
+  --camisa: #f2ebe1;
+  --camisa-suave: #bdaea0;
+  --risco: rgb(201 164 92 / .24);
+  --dente: rgb(242 235 225 / .17);
+  --letreiro: "Navalha", "Haettenschweiler", "Impact", sans-serif;
+  --texto: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Roboto", sans-serif;
+  --margem: clamp(1.1rem, 4.6vw, 4.75rem);
+  --topo: 4.25rem;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html {
+  background: var(--fundo);
+  scrollbar-gutter: stable; /* sem isto, o topo anda para o lado entre páginas com e sem rolagem */
+  scroll-padding-top: calc(var(--topo) + 1rem);
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  margin: 0;
+  background: var(--fundo);
+  color: var(--camisa);
+  font: 400 1.0625rem/1.55 var(--texto);
+  -webkit-font-smoothing: antialiased;
+}
+
+main { flex: 1 0 auto; overflow-x: clip; }
+h1, h2, h3, p, dl, dd, ul, ol, fieldset { margin: 0; padding: 0; border: 0; }
+ul, ol { list-style: none; }
+img, video { display: block; }
+button, input { font: inherit; color: inherit; }
+a { color: var(--latao-claro); text-underline-offset: .2em; }
+
+:focus-visible {
+  outline: 2px solid var(--latao-claro);
+  outline-offset: 3px;
+}
+h1:focus, h2:focus { outline: none; }
+
+.pular {
+  position: fixed;
+  inset: .5rem auto auto .5rem;
+  z-index: 60;
+  padding: .7rem 1rem;
+  background: var(--latao);
+  color: #1a0f0b;
+  transform: translateY(-200%);
+}
+.pular:focus { transform: none; }
+
+.so-leitor {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Troca de página, ligada no <head> de cada uma: a antiga vira imagem e se desfaz por cima da nova.
+   A nova fica de fora da captura (ao-vivo) para já aceitar cliques durante a transição. */
+:root { animation: ao-vivo .3s; }
+@keyframes ao-vivo { from, to { view-transition-name: none; } }
+::view-transition { pointer-events: none; }
+::view-transition-old(root) { z-index: 1; animation: desfazer .24s cubic-bezier(.2, .7, .3, 1) both; mix-blend-mode: normal; }
+::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+@keyframes desfazer { to { opacity: 0; } }
+
+/* Entrada discreta: o bloco sobe um pouco enquanto aparece. Dá para clicar nele desde o primeiro instante. */
+.entra { animation: entrar .36s cubic-bezier(.2, .7, .3, 1) calc(var(--vez, 0) * 60ms) backwards; }
+@keyframes entrar { from { opacity: 0; transform: translateY(.9rem); } }
+
+/* Títulos */
+.titulo, .corte {
+  font-family: var(--letreiro);
+  font-weight: 400;
+  text-transform: uppercase;
+}
+.titulo {
+  font-size: clamp(4.2rem, 11vw, 9rem);
+  line-height: 1.12;
+}
+.titulo-menor { font-size: clamp(3.4rem, 7vw, 5.4rem); }
+
+/* Um título cortado: cada palavra vira duas metades que deslizam uma sobre a outra. */
+.corte { line-height: .9; }
+.palavra { position: relative; display: inline-block; white-space: nowrap; }
+.metade { display: block; clip-path: polygon(-30% -30%, 130% -30%, 130% 51.9%, -30% 51.9%); }
+.metade + .metade {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(-30% 51.6%, 130% 51.6%, 130% 130%, -30% 130%);
+}
+
+/* Topo e rodapé */
+.topo {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: var(--topo);
+  padding: .6rem var(--margem);
+  transition: background-color .3s;
+}
+.topo.solido { background: var(--fundo); box-shadow: 0 1px 0 var(--risco); }
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  min-width: 0;
+  margin: -.4rem;
+  padding: .4rem; /* área de toque maior, sem mudar o desenho */
+  color: var(--camisa);
+  font: 400 2rem/1 var(--letreiro);
+  letter-spacing: .02em;
+  text-transform: uppercase;
+  text-decoration: none;
+}
+.marca img { flex: none; width: 2rem; height: 2rem; }
+/* No topo, um nome comprido termina em reticências. A folga em cima é para os acentos. */
+.topo .marca span { overflow: hidden; margin-top: -.3em; padding-top: .3em; text-overflow: ellipsis; white-space: nowrap; }
+
+.menu { flex: none; display: flex; align-items: center; gap: clamp(.9rem, 2.4vw, 2.2rem); }
+.menu a:not(.botao) {
+  padding: .6rem 0;
+  color: var(--camisa);
+  text-decoration: none;
+  box-shadow: inset 0 -1px 0 transparent;
+  transition: box-shadow .2s;
+}
+.menu a:not(.botao)[aria-current] { box-shadow: inset 0 -2px 0 var(--latao); }
+
+.rodape {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 2.5rem;
+  padding: 2rem var(--margem) 2.4rem;
+  border-top: 1px solid var(--risco);
+}
+.rodape .marca { overflow-wrap: anywhere; }
+.rodape ul { display: flex; flex-wrap: wrap; gap: .3rem 1.8rem; }
+.rodape li a { display: inline-block; padding: .55rem 0; color: var(--camisa-suave); text-decoration: none; }
+.contatos { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: .3rem 1.8rem; font-style: normal; overflow-wrap: anywhere; }
+.contatos a { padding: .55rem 0; color: var(--camisa); text-decoration-color: var(--risco); }
+
+/* Botões */
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .3em;
+  min-height: 2.9rem;
+  padding: .6rem 1.35rem;
+  border: 0;
+  border-radius: 2px;
+  background: linear-gradient(105deg, var(--latao) 0 42%, var(--latao-claro) 50%, var(--latao) 58% 100%) 100% 0 / 260% 100%;
+  color: #1a0f0b;
+  font-weight: 650;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-position .6s;
+}
+.botao-grande { min-height: 3.6rem; padding-inline: 2rem; font-size: 1.125rem; }
+.botao-contorno { background: none; box-shadow: inset 0 0 0 1px rgb(242 235 225 / .34); color: var(--camisa); font-weight: 550; }
+.botao-perigo { background: var(--bordo); color: #fff; }
+.botao[disabled] { opacity: .6; cursor: progress; }
+
+.botao-texto {
+  min-height: 2.75rem;
+  padding: .5rem .2rem;
+  border: 0;
+  background: none;
+  color: var(--camisa-suave);
+  text-decoration: underline;
+  text-decoration-color: var(--risco);
+  text-underline-offset: .3em;
+  cursor: pointer;
+}
+
+/* Campos */
+.campo { display: grid; gap: .35rem; align-content: start; }
+.campo label, .campo legend { font-weight: 550; }
+.campo legend { margin-bottom: .35rem; padding: 0; }
+.campo input:where(:not([type="checkbox"], [type="radio"])) {
+  width: 100%;
+  min-width: 0;
+  min-height: 3.1rem;
+  padding: .6rem .9rem;
+  border: 1px solid rgb(242 235 225 / .3);
+  border-radius: 2px;
+  background: var(--laca);
+  transition: border-color .16s;
+}
+.campo input:focus { border-color: var(--latao); }
+.campo input[aria-invalid="true"] { border-color: var(--bordo-claro); }
+.campo ::placeholder { color: #a39485; opacity: 1; }
+.campo-dica { color: var(--camisa-suave); font-size: .9375rem; }
+.campo-erro { color: var(--bordo-claro); font-size: .9375rem; }
+.campo-erro:empty { display: none; }
+
+/* O quadradinho de marcar */
+.caixinha { flex: none; display: grid; place-items: center; width: 1.15rem; height: 1.15rem; border-radius: 2px; box-shadow: inset 0 0 0 1px rgb(242 235 225 / .5); }
+.caixinha::before { content: ""; width: .62rem; height: .34rem; margin-top: -.15rem; border: solid #1a0f0b; border-width: 0 0 2.5px 2.5px; rotate: -45deg; opacity: 0; }
+:checked + .caixinha, [aria-pressed="true"] .caixinha { background: var(--latao); box-shadow: none; }
+:checked + .caixinha::before, [aria-pressed="true"] .caixinha::before { opacity: 1; }
+
+/* Desenhos dos serviços, sempre ao lado do nome */
+.icone { flex: none; display: block; width: 2.75rem; aspect-ratio: 1; }
+.icone > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.com-icone { display: flex; align-items: center; gap: .7rem; }
+
+/* Quando o mouse chega, cada desenho faz um gesto curto e volta */
+.icone [data-parte] { transform-box: view-box; transform-origin: 50% 50%; }
+.icone [data-parte="lamina"] { transform-origin: 32px 34px; }
+.icone [data-parte="floco"] { transform-origin: 56px 19.5px; }
+.mexendo [data-parte="lamina"] { animation: picotar .65s ease-in-out; }
+.mexendo [data-parte="bigode"] { animation: torcer .6s ease-in-out; }
+.mexendo [data-parte="cabelo"] { --lado: -5px; animation: repartir .55s cubic-bezier(.2, .7, .3, 1); }
+.mexendo [data-parte="barba"] { --lado: 5px; animation: repartir .55s cubic-bezier(.2, .7, .3, 1); }
+.mexendo [data-parte="sobrancelha"] { animation: erguer .65s ease-in-out; }
+.mexendo [data-parte="iris"] { animation: olhar .65s ease-in-out; }
+.mexendo [data-parte="floco"] { animation: girar .8s ease-in-out; }
+.mexendo [data-parte="mecha"] { animation: tingir .6s ease-out backwards; }
+.mexendo [data-parte="mecha"] + [data-parte="mecha"] { animation-delay: .14s; }
+.mexendo [data-parte="listras"] { animation: subir .8s ease-in-out; }
+@keyframes picotar { 25%, 70% { transform: rotate(21deg); } 48% { transform: rotate(-3deg); } }
+@keyframes torcer { 25% { transform: rotate(-9deg); } 55% { transform: rotate(7deg); } 80% { transform: rotate(-3deg); } }
+@keyframes repartir { 35% { transform: translateX(var(--lado)); } }
+@keyframes erguer { 25%, 70% { transform: translateY(-5px); } 48% { transform: translateY(-1px); } }
+@keyframes olhar { 25%, 70% { transform: translateY(-3px); } }
+@keyframes girar { to { transform: rotate(120deg); } }
+@keyframes tingir { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@keyframes subir { to { transform: translateY(-20px); } }
+
+/* Pente: cada dente vale 15 minutos */
+.pente { display: block; }
+.pente-dentes {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  height: 3.6rem;
+  border-top: 5px solid var(--laca-alta);
+}
+.pente-dentes i {
+  position: relative;
+  flex: none;
+  width: 3px;
+  height: 62%;
+  border-radius: 0 0 2px 2px;
+  background: var(--dente);
+  transform-origin: 50% 0;
+}
+.pente-dentes i.cheia { height: 100%; }
+/* O dourado é uma camada por cima do dente, para poder recolher quando o horário é cancelado */
+.pente-dentes i::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(var(--latao-claro), var(--latao) 45%);
+  transform: scaleY(0);
+  transform-origin: 50% 0;
+}
+.pente-dentes i.ativo::after { transform: none; }
+.pente-horas { position: relative; display: block; height: 1.4rem; margin-top: .35rem; color: var(--camisa-suave); font-size: .8125rem; }
+.pente-horas span { position: absolute; transform: translateX(-50%); font-variant-numeric: tabular-nums; }
+.pente-horas span:first-child { transform: none; margin-left: -1.5px; }
+.pente-horas span:last-child { transform: translateX(-100%); margin-left: 1.5px; }
+
+/* Carregando, vazio e erro */
+.estado { display: grid; justify-items: start; gap: 1rem; padding: 1.6rem 0; color: var(--camisa-suave); }
+.estado p { max-width: 34rem; }
+.estado-erro { padding: 1.3rem 1.4rem; background: rgb(138 42 32 / .22); box-shadow: inset 3px 0 0 var(--bordo-claro); color: var(--camisa); }
+.estado-vazio { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1rem clamp(1.1rem, 3vw, 2.2rem); padding: 1.2rem 0; }
+.estado-texto { display: grid; justify-items: start; gap: 1rem; }
+/* O desenho da lista vazia chega cortado ao meio e se encaixa, como os títulos */
+.desenho { display: grid; width: 8.5rem; aspect-ratio: 1; }
+.desenho img { --lado: -1.2rem; grid-area: 1 / 1; width: 100%; height: 100%; clip-path: inset(-10% -25% 50%); opacity: 0; }
+.desenho img + img { --lado: 1.2rem; clip-path: inset(49.8% -25% -10%); }
+.desenho.carregado img { opacity: 1; animation: encaixar .7s cubic-bezier(.16, 1, .3, 1) backwards; }
+@keyframes encaixar { from { opacity: 0; transform: translateX(var(--lado)); } }
+.dentinhos { display: flex; gap: 5px; height: 1.7rem; border-top: 3px solid var(--latao); }
+.dentinhos i { width: 3px; background: var(--latao); transform-origin: 50% 0; animation: pentear 1s ease-in-out infinite alternate; }
+.dentinhos i:nth-child(2) { animation-delay: .12s; }
+.dentinhos i:nth-child(3) { animation-delay: .24s; }
+.dentinhos i:nth-child(4) { animation-delay: .36s; }
+.dentinhos i:nth-child(5) { animation-delay: .48s; }
+@keyframes pentear { from { transform: scaleY(.3); } to { transform: scaleY(1); } }
+
+/* Avisos rápidos */
+.avisos {
+  position: fixed;
+  inset: auto 1rem calc(1rem + env(safe-area-inset-bottom)) auto;
+  z-index: 50;
+  width: min(26rem, calc(100vw - 2rem));
+}
+.aviso {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: .8rem .6rem .8rem 1.1rem;
+  background: var(--laca-alta);
+  box-shadow: inset 3px 0 0 var(--latao), 0 10px 30px rgb(0 0 0 / .5);
+  animation: entrar .28s cubic-bezier(.2, .7, .3, 1);
+}
+.aviso-erro { box-shadow: inset 3px 0 0 var(--bordo-claro), 0 10px 30px rgb(0 0 0 / .5); }
+.aviso p { flex: 1; overflow-wrap: anywhere; }
+.aviso .botao-texto { flex: none; padding-inline: .7rem; }
+.aviso .botao-texto + .botao-texto { margin-left: -1rem; }
+
+/* Confirmação */
+.dialogo {
+  width: min(32rem, calc(100vw - 2rem));
+  padding: 1.7rem;
+  border: 0;
+  border-top: 3px solid var(--latao);
+  background: var(--laca-alta);
+  color: var(--camisa);
+  animation: entrar .2s cubic-bezier(.2, .7, .3, 1);
+}
+.dialogo::backdrop { background: rgb(8 4 3 / .76); animation: escurecer .2s; }
+@keyframes escurecer { from { opacity: 0; } }
+.dialogo h2 { font: 400 2.9rem/1.1 var(--letreiro); text-transform: uppercase; }
+.dialogo p { margin-top: .6rem; color: var(--camisa-suave); }
+.dialogo-acoes { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .7rem; margin-top: 1.6rem; }
+
+@media (hover: hover) {
+  .botao:hover { background-position: 0 0; }
+  .botao-contorno:hover { box-shadow: inset 0 0 0 1px var(--latao); }
+  .botao-perigo:hover { background: #a33528; }
+  .botao-texto:hover, .rodape a:hover { color: var(--camisa); }
+  .menu a:not(.botao):not([aria-current]):hover { box-shadow: inset 0 -2px 0 var(--risco); }
+  .campo input:not(:focus):not([aria-invalid="true"]):hover { border-color: rgb(201 164 92 / .7); }
+}
+
+@media (max-width: 44rem) {
+  .so-largo { display: none; }
+  .topo .marca span { display: none; }
+  .menu { gap: 1.05rem; }
+  .menu .botao { min-height: 2.75rem; padding-inline: 1rem; }
+  .pente-dentes { height: 3rem; }
+  .desenho { width: 6rem; }
+  .pente-horas .alternada { display: none; }
+  .dialogo-acoes .botao { flex: 1 1 100%; }
+  .rodape ul { display: grid; grid-template-columns: auto auto; gap: 0 2.5rem; }
+}
+
+/* Celulares bem estreitos */
+@media (max-width: 22rem) {
+  .topo, .menu { gap: .6rem; }
+  .menu .botao { padding-inline: .6rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

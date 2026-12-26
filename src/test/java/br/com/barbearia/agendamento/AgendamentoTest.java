@@ -6,10 +6,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.List;
+import java.util.Set;
 
 import br.com.barbearia.barbeiro.Barbeiro;
 import br.com.barbearia.cliente.Cliente;
 import br.com.barbearia.comum.ConflitoException;
+import br.com.barbearia.servico.Desenho;
 import br.com.barbearia.servico.Servico;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -19,7 +22,10 @@ class AgendamentoTest {
 
     private static final String DIA = "2027-01-15T";
 
-    private final Servico corte = new Servico("Corte", 30, new BigDecimal("45.00"));
+    private final Servico corte = new Servico("Corte", 30, new BigDecimal("45.00"), Desenho.CORTE);
+    private final Servico barba = new Servico("Barba", 20, new BigDecimal("30.00"), Desenho.BARBA);
+    private final Servico oleo = new Servico("Óleo", 5, new BigDecimal("9.90"), Desenho.GENERICO);
+    private final Servico sobrancelha = new Servico("Sobrancelha", 10, new BigDecimal("15.00"), Desenho.SOBRANCELHA);
     private final Agendamento das14As1430 = agendar("14:00");
 
     @Test
@@ -28,11 +34,31 @@ class AgendamentoTest {
     }
 
     @Test
-    void mantemOFimEOPrecoQuandoOServicoMuda() {
-        corte.atualizar("Corte", 60, new BigDecimal("80.00"));
+    void somaADuracaoEOPrecoDosAdicionais() {
+        Agendamento comAdicionais = agendar("14:00", corte, sobrancelha, barba);
 
-        assertThat(das14As1430.getFim()).isEqualTo(DIA + "14:30");
-        assertThat(das14As1430.getPreco()).isEqualByComparingTo("45.00");
+        assertThat(comAdicionais.getFim()).isEqualTo(DIA + "15:00");
+        assertThat(comAdicionais.getPreco()).isEqualByComparingTo("90.00");
+        assertThat(comAdicionais.sobrepoe(LocalDateTime.parse(DIA + "14:55"), LocalDateTime.parse(DIA + "15:25")))
+                .isTrue();
+    }
+
+    @Test
+    void mostraOPrincipalPrimeiroEOsAdicionaisEmOrdemAlfabetica() {
+        assertThat(das14As1430.getNomesDosServicos()).isEqualTo("Corte");
+        assertThat(agendar("14:00", corte, sobrancelha, oleo, barba).getNomesDosServicos())
+                .isEqualTo("Corte + Barba + Óleo + Sobrancelha");
+    }
+
+    @Test
+    void mantemOFimEOPrecoQuandoOsServicosMudam() {
+        Agendamento comAdicional = agendar("14:00", corte, barba);
+
+        corte.atualizar("Corte", 60, new BigDecimal("80.00"), Desenho.CORTE);
+        barba.atualizar("Barba", 60, new BigDecimal("80.00"), Desenho.BARBA);
+
+        assertThat(comAdicional.getFim()).isEqualTo(DIA + "14:50");
+        assertThat(comAdicional.getPreco()).isEqualByComparingTo("75.00");
     }
 
     @ParameterizedTest(name = "{0}: {1} às {2}")
@@ -63,7 +89,12 @@ class AgendamentoTest {
     }
 
     private Agendamento agendar(String hora) {
+        return agendar(hora, corte);
+    }
+
+    private Agendamento agendar(String hora, Servico... servicos) {
         return new Agendamento(new Cliente("João", "21999991234"),
-                new Barbeiro("Carlos", LocalTime.of(9, 0), LocalTime.of(18, 0)), corte, LocalDateTime.parse(DIA + hora));
+                new Barbeiro("Carlos", LocalTime.of(9, 0), LocalTime.of(18, 0), Set.of(servicos)), List.of(servicos),
+                LocalDateTime.parse(DIA + hora), "ABCDE-FGHJK");
     }
 }

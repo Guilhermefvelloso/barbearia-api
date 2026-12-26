@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <g transform="rotate(-27 32 34)">
+    <g data-parte="lamina">
+      <path fill="#f2ebe1" d="M27.5 37V17L32 0l4.5 17v20z"/>
+      <path fill="#bdaea0" d="M32 0l4.5 17v20H32z"/>
+      <path fill="#c9a45c" d="M28.5 37h7l2 9h-6z"/>
+      <circle cx="37" cy="52" r="7.5" fill="none" stroke="#c9a45c" stroke-width="5"/>
+    </g>
+  </g>
+  <g transform="matrix(-1 0 0 1 64 0) rotate(-27 32 34)">
+    <g data-parte="lamina">
+      <path fill="#f2ebe1" d="M27.5 37V17L32 0l4.5 17v20z"/>
+      <path fill="#bdaea0" d="M32 0l4.5 17v20H32z"/>
+      <path fill="#c9a45c" d="M28.5 37h7l2 9h-6z"/>
+      <circle cx="37" cy="52" r="7.5" fill="none" stroke="#c9a45c" stroke-width="5"/>
+    </g>
+  </g>
+  <circle cx="32" cy="34" r="3.6" fill="#120a09"/>
+</svg>

@@ -1,13 +1,17 @@
 package br.com.barbearia.agendamento;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -15,6 +19,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
@@ -23,6 +28,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
@@ -36,11 +42,13 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -48,23 +56,28 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 /**
  * Sobe a API com um PostgreSQL descartável. É ignorado se o Docker estiver fechado.
- * O relógio está parado em 14/01/2027, às 10:05 em São Paulo.
+ * O relógio está parado em 14/01/2027, às 10:05 em São Paulo. Carlos faz tudo; Pedro só não faz sobrancelha.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker = true)
 @Sql(statements = """
-        TRUNCATE agendamentos, clientes, barbeiros, servicos RESTART IDENTITY;
+        TRUNCATE agendamentos_adicionais, agendamentos, barbeiros_servicos, clientes, barbeiros, servicos
+        RESTART IDENTITY;
         INSERT INTO clientes (nome, telefone) VALUES ('João', '21999991234');
         INSERT INTO barbeiros (nome, inicio_expediente, fim_expediente)
         VALUES ('Carlos', '09:00', '18:00'), ('Pedro', '09:00', '11:00');
         INSERT INTO servicos (nome, duracao_minutos, preco)
-        VALUES ('Corte', 30, 45.00), ('Sobrancelha', 10, 15.00), ('Corte e barba', 60, 80.00);""")
+        VALUES ('Corte', 30, 45.00), ('Sobrancelha', 10, 15.00), ('Corte e barba', 60, 80.00);
+        INSERT INTO barbeiros_servicos (barbeiro_id, servico_id)
+        VALUES (1, 1), (1, 2), (1, 3), (2, 1), (2, 3);""")
 class AgendamentoIntegracaoTest {
 
     private static final long CARLOS = 1;
     private static final long PEDRO = 2;
     private static final long CORTE = 1;
+    private static final long SOBRANCELHA = 2;
+    private static final long CORTE_E_BARBA = 3;
 
     @Container
     @ServiceConnection
@@ -113,11 +126,75 @@ class AgendamentoIntegracaoTest {
         agendar(CARLOS, CORTE, "2027-01-15T14:00").andExpect(status().isCreated());
 
         mvc.perform(put("/servicos/1").contentType(MediaType.APPLICATION_JSON).content("""
-                {"nome": "Corte", "duracaoMinutos": 50, "preco": 60.00}""")).andExpect(status().isOk());
+                {"nome": "Corte", "duracaoMinutos": 50, "preco": 60.00, "desenho": "CORTE"}"""))
+                .andExpect(status().isOk());
 
         mvc.perform(get("/agendamentos/1"))
                 .andExpect(jsonPath("$.preco").value(45.0))
                 .andExpect(jsonPath("$.fim").value("2027-01-15T14:30"));
+    }
+
+    @Test
+    void editarOBarbeiroNaoMudaOQueJaFoiMarcado() throws Exception {
+        agendar(CARLOS, CORTE, "2027-01-15T17:00").andExpect(status().isCreated());
+
+        // Agora ele sai ao meio-dia e não faz mais corte
+        mvc.perform(put("/barbeiros/1").contentType(MediaType.APPLICATION_JSON).content("""
+                {"nome": "Carlos", "inicioExpediente": "09:00", "fimExpediente": "12:00", "servicoIds": [2]}"""))
+                .andExpect(status().isOk());
+
+        agendaDoCarlos()
+                .andExpect(jsonPath("$[*].servicoNome", contains("Corte")))
+                .andExpect(jsonPath("$[*].inicio", contains("2027-01-15T17:00")))
+                .andExpect(jsonPath("$[*].fim", contains("2027-01-15T17:30")))
+                .andExpect(jsonPath("$[*].status", contains("AGENDADO")));
+        agendar(CARLOS, CORTE, "2027-01-15T10:00").andExpect(status().is(422));
+        cancelar(1).andExpect(status().isOk());
+    }
+
+    @Test
+    void somaOPrecoEOTempoDosAdicionaisEBloqueiaOTempoTodo() throws Exception {
+        agendar(CARLOS, CORTE, "2027-01-15T14:00", SOBRANCELHA, CORTE_E_BARBA)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.servicoNome").value("Corte"))
+                .andExpect(jsonPath("$.adicionais[*].nome", contains("Corte e barba", "Sobrancelha")))
+                .andExpect(jsonPath("$.fim").value("2027-01-15T15:40"))
+                .andExpect(jsonPath("$.preco").value(140.0));
+
+        mvc.perform(get("/agendamentos/1"))
+                .andExpect(jsonPath("$.adicionais[*].id", contains(3, 2)))
+                .andExpect(jsonPath("$.fim").value("2027-01-15T15:40"));
+        agenda("2027-01-15", "2027-01-15", null)
+                .andExpect(jsonPath("$.valorPrevisto").value(140.0))
+                .andExpect(jsonPath("$.agendamentos[0].adicionais[*].desenho", contains("GENERICO", "GENERICO")));
+        mvc.perform(get("/agendamentos/recentes"))
+                .andExpect(jsonPath("$[0].adicionais[*].nome", contains("Corte e barba", "Sobrancelha")));
+
+        // Os últimos 10 minutos são só da sobrancelha
+        agendar(CARLOS, CORTE, "2027-01-15T15:30").andExpect(status().isConflict());
+        assertThatThrownBy(() -> inserirDireto("2027-01-15 15:30", "2027-01-15 16:00"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("ex_agendamentos_sobrepostos");
+        inserirDireto("2027-01-15 15:40", "2027-01-15 16:10");
+    }
+
+    @Test
+    void recusaAdicionalInexistenteRepetidoOuQueOBarbeiroNaoFaz() throws Exception {
+        agendar(CARLOS, CORTE, "2027-01-15T14:00", 99)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.detail").value("Serviço 99 não encontrado."));
+        agendar(CARLOS, CORTE, "2027-01-15T14:00", SOBRANCELHA, CORTE)
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.detail").value("O serviço principal não pode se repetir nos adicionais."));
+        agendar(PEDRO, CORTE, "2027-01-15T10:00", SOBRANCELHA)
+                .andExpect(status().is(422))
+                .andExpect(jsonPath("$.detail").value("Pedro não faz Sobrancelha."));
+
+        // O mesmo adicional duas vezes conta uma vez só
+        agendar(CARLOS, CORTE, "2027-01-15T14:00", SOBRANCELHA, SOBRANCELHA)
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.fim").value("2027-01-15T14:40"));
+        agendaDoCarlos().andExpect(jsonPath("$.length()").value(1));
     }
 
     @Test
@@ -129,6 +206,67 @@ class AgendamentoIntegracaoTest {
 
         agendaDoCarlos().andExpect(jsonPath("$[*].inicio",
                 contains("2027-01-15T09:00", "2027-01-15T14:00", "2027-01-15T15:00")));
+    }
+
+    @Test
+    void aAgendaJuntaOsBarbeirosEmOrdemESomaSoOsAtivos() throws Exception {
+        agendar(CARLOS, CORTE, "2027-01-16T09:00").andExpect(status().isCreated());
+        agendar(PEDRO, CORTE, "2027-01-15T10:00").andExpect(status().isCreated());
+        agendar(CARLOS, CORTE, "2027-01-15T10:00").andExpect(status().isCreated());
+        agendar(CARLOS, SOBRANCELHA, "2027-01-15T09:00").andExpect(status().isCreated());
+        agendar(CARLOS, CORTE, "2027-01-15T15:00").andExpect(status().isCreated());
+        agendar(CARLOS, CORTE, "2027-01-17T09:00").andExpect(status().isCreated());
+        cancelar(5).andExpect(status().isOk());
+
+        agenda("2027-01-15", "2027-01-16", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(4))
+                .andExpect(jsonPath("$.valorPrevisto").value(150.0))
+                .andExpect(jsonPath("$.agendamentos[*].id", contains(4, 3, 2, 1)))
+                .andExpect(jsonPath("$.agendamentos[0].clienteNome").value("João"))
+                .andExpect(jsonPath("$.agendamentos[0].clienteTelefone").value("21999991234"))
+                .andExpect(jsonPath("$.agendamentos[0].servicoNome").value("Sobrancelha"))
+                .andExpect(jsonPath("$.agendamentos[0].servicoDesenho").value("GENERICO"))
+                .andExpect(jsonPath("$.agendamentos[0].barbeiroNome").value("Carlos"))
+                .andExpect(jsonPath("$.agendamentos[0].fim").value("2027-01-15T09:10"))
+                .andExpect(jsonPath("$.agendamentos[0].preco").value(15.0));
+
+        agenda("2027-01-15", "2027-01-16", PEDRO)
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.valorPrevisto").value(45.0))
+                .andExpect(jsonPath("$.agendamentos[*].id", contains(2)));
+    }
+
+    @Test
+    void aAgendaVaziaSomaZeroEOPeriodoInvalidoERecusado() throws Exception {
+        agenda("2027-01-15", "2027-01-15", null)
+                .andExpect(jsonPath("$.total").value(0))
+                .andExpect(jsonPath("$.valorPrevisto").value(0))
+                .andExpect(jsonPath("$.agendamentos", empty()));
+
+        agenda("2027-01-15", "2027-01-14", null).andExpect(status().is(422));
+        agenda("2027-01-15", "amanha", null).andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void aAgendaMostraOBarbeiroDesativadoQueAindaTemHorarioMarcado() throws Exception {
+        agendar(CARLOS, CORTE, "2027-01-15T14:00").andExpect(status().isCreated());
+        mvc.perform(delete("/barbeiros/1")).andExpect(status().isNoContent());
+
+        agenda("2027-01-15", "2027-01-15", null)
+                .andExpect(jsonPath("$.agendamentos[*].barbeiroNome", contains("Carlos")));
+    }
+
+    @Test
+    void osRecentesVemDoMaisNovoParaOMaisAntigoEAvisamOQueFoiCancelado() throws Exception {
+        agendar(CARLOS, CORTE, "2027-01-20T14:00").andExpect(status().isCreated());
+        agendar(PEDRO, CORTE, "2027-01-15T10:00").andExpect(status().isCreated());
+        cancelar(1).andExpect(status().isOk());
+
+        mvc.perform(get("/agendamentos/recentes"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", contains(2, 1)))
+                .andExpect(jsonPath("$[*].status", contains("AGENDADO", "CANCELADO")));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -177,6 +315,22 @@ class AgendamentoIntegracaoTest {
     }
 
     @Test
+    void recusaServicoQueOBarbeiroNaoFaz() throws Exception {
+        String recusa = "Pedro não faz Sobrancelha.";
+
+        agendar(PEDRO, SOBRANCELHA, "2027-01-15T10:00")
+                .andExpect(status().is(422)).andExpect(jsonPath("$.detail").value(recusa));
+        agendarPorTelefone("Maria", "21988887777", PEDRO, SOBRANCELHA, "2027-01-15T10:00")
+                .andExpect(status().is(422)).andExpect(jsonPath("$.detail").value(recusa));
+        horariosLivres(PEDRO, SOBRANCELHA)
+                .andExpect(status().is(422)).andExpect(jsonPath("$.detail").value(recusa));
+
+        horariosLivres(CARLOS, SOBRANCELHA).andExpect(status().isOk());
+        agendar(CARLOS, SOBRANCELHA, "2027-01-15T10:00").andExpect(status().isCreated());
+        mvc.perform(get("/clientes")).andExpect(jsonPath("$[*].nome", contains("João")));
+    }
+
+    @Test
     void recusaCadastroInexistenteECamposInvalidos() throws Exception {
         agendar(99, CORTE, "2027-01-15T14:00")
                 .andExpect(status().isNotFound())
@@ -200,6 +354,49 @@ class AgendamentoIntegracaoTest {
 
         agendar(CARLOS, CORTE, "2027-01-15T14:00").andExpect(status().isCreated());
         agendaDoCarlos().andExpect(jsonPath("$[*].id", contains(2)));
+    }
+
+    @Test
+    void agendaPorTelefoneCadastrandoQuemENovo() throws Exception {
+        agendarPorTelefone("Maria", "(21) 98888-7777", "2027-01-15T14:00")
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/agendamentos/1"))
+                .andExpect(jsonPath("$.barbeiroNome").value("Carlos"))
+                .andExpect(jsonPath("$.servicoNome").value("Corte"))
+                .andExpect(jsonPath("$.fim").value("2027-01-15T14:30"))
+                .andExpect(jsonPath("$.preco").value(45.0));
+
+        agendaDoCarlos().andExpect(jsonPath("$[*].clienteNome", contains("Maria")));
+    }
+
+    @Test
+    void reconheceOTelefoneSemMostrarNemTrocarONomeGuardado() throws Exception {
+        for (String inicio : List.of("2027-01-15T14:00", "2027-01-15T15:00")) {
+            agendarPorTelefone("Outro nome", "(21) 99999-1234", inicio)
+                    .andExpect(status().isCreated())
+                    .andExpect(content().string(not(containsString("João"))));
+        }
+
+        agendaDoCarlos().andExpect(jsonPath("$[*].clienteNome", contains("João", "João")));
+        mvc.perform(get("/clientes")).andExpect(jsonPath("$[*].nome", contains("João")));
+    }
+
+    @Test
+    void naoCadastraOClienteQuandoOHorarioERecusado() throws Exception {
+        agendar(CARLOS, CORTE, "2027-01-15T14:00").andExpect(status().isCreated());
+
+        agendarPorTelefone("Maria", "21988887777", "2027-01-15T14:15").andExpect(status().isConflict());
+        agendarPorTelefone("Maria", "21988887777", "2027-01-15T20:00").andExpect(status().is(422));
+
+        mvc.perform(get("/clientes")).andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void mostraOsCamposInvalidosDoClienteAoAgendarPorTelefone() throws Exception {
+        agendarPorTelefone(" ", "123", "2027-01-15T14:00")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos['cliente.nome']").value("Informe o nome"))
+                .andExpect(jsonPath("$.campos['cliente.telefone']").exists());
     }
 
     @Test
@@ -227,6 +424,51 @@ class AgendamentoIntegracaoTest {
 
         cancelar(1).andExpect(status().isOk());
         horariosLivresDoPedro().andExpect(jsonPath("$[*].inicio", contains("2027-01-15T09:45")));
+    }
+
+    /** O expediente do Pedro tem 2 horas, e corte com barba mais um corte ocupam uma e meia. */
+    @Test
+    void osHorariosLivresContamOTempoDosAdicionais() throws Exception {
+        horariosLivres(PEDRO, CORTE_E_BARBA, CORTE)
+                .andExpect(jsonPath("$[*].inicio", contains("2027-01-15T09:00", "2027-01-15T09:15", "2027-01-15T09:30")))
+                .andExpect(jsonPath("$[0].fim").value("2027-01-15T10:30"));
+
+        agendar(PEDRO, CORTE, "2027-01-15T10:30").andExpect(status().isCreated());
+        horariosLivres(PEDRO, CORTE_E_BARBA, CORTE)
+                .andExpect(jsonPath("$[*].inicio", contains("2027-01-15T09:00")));
+
+        horariosLivres(PEDRO, CORTE_E_BARBA, SOBRANCELHA).andExpect(status().is(422));
+
+        // Vazio é nenhum, como o site envia. Com um número faltando, o erro é de quem chamou, e não do servidor.
+        mvc.perform(get("/barbeiros/2/horarios-livres?data=2027-01-15&servicoId=1&adicionalIds="))
+                .andExpect(status().isOk());
+        mvc.perform(get("/barbeiros/2/horarios-livres?data=2027-01-15&servicoId=1&adicionalIds=2,"))
+                .andExpect(status().isBadRequest());
+    }
+
+    /** Hoje são 10:05, e o expediente do Pedro termina às 11:00. */
+    @Test
+    void mostraOsDiasQueAindaTemHorarioLivre() throws Exception {
+        diasLivres(PEDRO, "2027-01-13", "2027-01-17", CORTE)
+                .andExpect(status().isOk())
+                .andExpect(content().json("""
+                        ["2027-01-14", "2027-01-15", "2027-01-16", "2027-01-17"]"""));
+        diasLivres(PEDRO, "2027-01-13", "2027-01-17", CORTE_E_BARBA)
+                .andExpect(jsonPath("$", contains("2027-01-15", "2027-01-16", "2027-01-17")));
+
+        agendar(PEDRO, CORTE_E_BARBA, "2027-01-15T09:00").andExpect(status().isCreated());
+        agendar(PEDRO, CORTE_E_BARBA, "2027-01-15T10:00").andExpect(status().isCreated());
+        agendar(PEDRO, CORTE, "2027-01-16T10:30").andExpect(status().isCreated());
+        diasLivres(PEDRO, "2027-01-15", "2027-01-17", CORTE)
+                .andExpect(jsonPath("$", contains("2027-01-16", "2027-01-17")));
+        diasLivres(PEDRO, "2027-01-15", "2027-01-17", CORTE_E_BARBA, CORTE)
+                .andExpect(jsonPath("$", contains("2027-01-16", "2027-01-17")));
+        diasLivres(CARLOS, "2027-01-15", "2027-01-15", CORTE).andExpect(jsonPath("$", contains("2027-01-15")));
+
+        cancelar(1).andExpect(status().isOk());
+        diasLivres(PEDRO, "2027-01-15", "2027-01-15", CORTE).andExpect(jsonPath("$", contains("2027-01-15")));
+        diasLivres(PEDRO, "2027-01-15", "2027-02-15", CORTE).andExpect(status().is(422));
+        diasLivres(PEDRO, "2027-01-15", "2027-01-15", SOBRANCELHA).andExpect(status().is(422));
     }
 
     @RepeatedTest(20)
@@ -258,6 +500,21 @@ class AgendamentoIntegracaoTest {
         assertThat(pedido).succeedsWithin(10, TimeUnit.SECONDS).isEqualTo(409);
     }
 
+    /** Sem os adicionais, o pedido terminaria às 14:30 e não encostaria no outro. */
+    @Test
+    void aRestricaoDoBancoVeOTempoDosAdicionais() {
+        CompletableFuture<Integer> pedido = transacao.execute(status -> {
+            inserirDireto("2027-01-15 14:30", "2027-01-15 15:00");
+            CompletableFuture<Integer> emEspera =
+                    CompletableFuture.supplyAsync(() -> statusAoAgendar("2027-01-15T14:00", SOBRANCELHA));
+            esperarUmPedidoTravar();
+            return emEspera;
+        });
+
+        assertThat(pedido).succeedsWithin(10, TimeUnit.SECONDS).isEqualTo(409);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM agendamentos_adicionais", Integer.class)).isZero();
+    }
+
     /** Cada um espera o outro terminar. O pedido espera há mais tempo, então é ele que o PostgreSQL desfaz. */
     @Test
     void respondeConflitoQuandoOBancoDesfazUmDeadlock() {
@@ -273,15 +530,26 @@ class AgendamentoIntegracaoTest {
         assertThat(pedido).succeedsWithin(10, TimeUnit.SECONDS).isEqualTo(409);
     }
 
-    private ResultActions agendar(long barbeiroId, long servicoId, String inicio) throws Exception {
+    private ResultActions agendar(long barbeiroId, long servicoId, String inicio, long... adicionais) throws Exception {
         return mvc.perform(post("/agendamentos").contentType(MediaType.APPLICATION_JSON).content("""
-                {"clienteId": 1, "barbeiroId": %d, "servicoId": %d, "inicio": "%s"}"""
-                .formatted(barbeiroId, servicoId, inicio)));
+                {"clienteId": 1, "barbeiroId": %d, "servicoId": %d, "adicionalIds": %s, "inicio": "%s"}"""
+                .formatted(barbeiroId, servicoId, Arrays.toString(adicionais), inicio)));
     }
 
-    private int statusAoAgendar(String inicio) {
+    private ResultActions agendarPorTelefone(String nome, String telefone, String inicio) throws Exception {
+        return agendarPorTelefone(nome, telefone, CARLOS, CORTE, inicio);
+    }
+
+    private ResultActions agendarPorTelefone(String nome, String telefone, long barbeiroId, long servicoId,
+            String inicio) throws Exception {
+        return mvc.perform(post("/agendamentos/por-telefone").contentType(MediaType.APPLICATION_JSON).content("""
+                {"cliente": {"nome": "%s", "telefone": "%s"}, "barbeiroId": %d, "servicoId": %d, "inicio": "%s"}"""
+                .formatted(nome, telefone, barbeiroId, servicoId, inicio)));
+    }
+
+    private int statusAoAgendar(String inicio, long... adicionais) {
         try {
-            return agendar(CARLOS, CORTE, inicio).andReturn().getResponse().getStatus();
+            return agendar(CARLOS, CORTE, inicio, adicionais).andReturn().getResponse().getStatus();
         } catch (Exception ex) {
             throw new IllegalStateException(ex);
         }
@@ -291,12 +559,35 @@ class AgendamentoIntegracaoTest {
         return mvc.perform(patch("/agendamentos/{id}/cancelar", id));
     }
 
+    private ResultActions agenda(String de, String ate, Long barbeiroId) throws Exception {
+        MockHttpServletRequestBuilder pedido = get("/agendamentos/agenda").param("de", de).param("ate", ate);
+        return mvc.perform(barbeiroId == null ? pedido : pedido.param("barbeiroId", barbeiroId.toString()));
+    }
+
     private ResultActions agendaDoCarlos() throws Exception {
         return mvc.perform(get("/agendamentos").param("barbeiroId", "1").param("data", "2027-01-15"));
     }
 
     private ResultActions horariosLivresDoPedro() throws Exception {
-        return mvc.perform(get("/barbeiros/2/horarios-livres").param("data", "2027-01-15").param("servicoId", "1"));
+        return horariosLivres(PEDRO, CORTE);
+    }
+
+    private ResultActions horariosLivres(long barbeiroId, long servicoId, long... adicionais) throws Exception {
+        return mvc.perform(comServicos(get("/barbeiros/{id}/horarios-livres", barbeiroId)
+                .param("data", "2027-01-15"), servicoId, adicionais));
+    }
+
+    private ResultActions diasLivres(long barbeiroId, String de, String ate, long servicoId, long... adicionais)
+            throws Exception {
+        return mvc.perform(comServicos(get("/barbeiros/{id}/dias-livres", barbeiroId)
+                .param("de", de).param("ate", ate), servicoId, adicionais));
+    }
+
+    private static MockHttpServletRequestBuilder comServicos(MockHttpServletRequestBuilder pedido, long servicoId,
+            long... adicionais) {
+        pedido.param("servicoId", String.valueOf(servicoId));
+        return adicionais.length == 0 ? pedido : pedido.param("adicionalIds",
+                Arrays.stream(adicionais).mapToObj(String::valueOf).collect(Collectors.joining(",")));
     }
 
     private void inserirDireto(String inicio, String fim) {

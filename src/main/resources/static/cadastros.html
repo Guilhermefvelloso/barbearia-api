@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Cadastros | Barbearia</title>
+  <meta name="description" content="Cadastro de barbeiros e serviços.">
+  <meta name="theme-color" content="#120a09">
+  <meta name="color-scheme" content="dark">
+  <link rel="icon" href="/img/marca.svg" type="image/svg+xml">
+  <link rel="preload" href="/fontes/navalha.ttf" as="font" type="font/ttf" crossorigin>
+  <style>
+    /* Troca suave entre as páginas. Fica aqui, e não no CSS, para já valer no primeiro desenho da página. */
+    @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+  </style>
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/painel.css">
+  <script src="/js/gsap/gsap.min.js" defer></script>
+  <script src="/js/cadastros.js" type="module"></script>
+  <script src="/js/barbearia.js" type="module"></script>
+</head>
+<body>
+  <a class="pular" href="#conteudo">Ir para o conteúdo</a>
+  <header class="topo solido">
+    <a class="marca" href="/" aria-label="Barbearia, página inicial"><img src="/img/marca.svg" alt="" width="32" height="32"><span>Barbearia</span></a>
+    <nav class="menu" aria-label="Principal">
+      <a href="/agenda.html">Agenda</a>
+      <a href="/cadastros.html" aria-current="page">Cadastros</a>
+      <a class="so-largo" href="/meu-horario.html">Meu horário</a>
+      <a class="botao" href="/agendar.html">Agendar<span class="so-largo"> horário</span></a>
+    </nav>
+  </header>
+
+  <main id="conteudo" class="painel">
+    <h1 class="titulo titulo-menor entra">Cadastros</h1>
+
+    <div class="cadastros">
+      <section class="entra" style="--vez: 1" aria-labelledby="titulo-barbeiros">
+        <h2 id="titulo-barbeiros">Barbeiros</h2>
+        <form class="cadastro" data-form="barbeiro" novalidate>
+          <div class="campo campo-largo">
+            <label for="barbeiro-nome">Nome</label>
+            <input id="barbeiro-nome" name="nome" type="text" maxlength="100" autocomplete="off" aria-describedby="barbeiro-nome-erro">
+            <p class="campo-erro" id="barbeiro-nome-erro"></p>
+          </div>
+          <div class="campo">
+            <label for="barbeiro-inicio">Início do expediente</label>
+            <input id="barbeiro-inicio" name="inicioExpediente" type="time" value="09:00" aria-describedby="barbeiro-inicio-erro">
+            <p class="campo-erro" id="barbeiro-inicio-erro"></p>
+          </div>
+          <div class="campo">
+            <label for="barbeiro-fim">Fim do expediente</label>
+            <input id="barbeiro-fim" name="fimExpediente" type="time" value="18:00" aria-describedby="barbeiro-fim-erro">
+            <p class="campo-erro" id="barbeiro-fim-erro"></p>
+          </div>
+          <fieldset class="campo campo-largo" data-campo="servicoIds">
+            <legend>Serviços que faz</legend>
+            <div class="opcoes" data-servicos></div>
+            <p class="campo-erro" role="alert"></p>
+          </fieldset>
+          <div class="cadastro-fim"><div data-aviso></div><button class="botao" type="submit">Adicionar barbeiro</button></div>
+        </form>
+        <div data-lista="barbeiro"></div>
+      </section>
+
+      <section class="entra" style="--vez: 2" aria-labelledby="titulo-servicos">
+        <h2 id="titulo-servicos">Serviços</h2>
+        <form class="cadastro" data-form="servico" novalidate>
+          <div class="campo campo-largo">
+            <label for="servico-nome">Nome</label>
+            <input id="servico-nome" name="nome" type="text" maxlength="100" autocomplete="off" aria-describedby="servico-nome-erro">
+            <p class="campo-erro" id="servico-nome-erro"></p>
+          </div>
+          <div class="campo">
+            <label for="servico-duracao">Duração em minutos</label>
+            <input id="servico-duracao" name="duracaoMinutos" type="number" inputmode="numeric" min="5" max="480" step="1" value="30" aria-describedby="servico-duracao-erro">
+            <p class="campo-erro" id="servico-duracao-erro"></p>
+          </div>
+          <div class="campo">
+            <label for="servico-preco">Preço em reais</label>
+            <input id="servico-preco" name="preco" type="text" inputmode="decimal" placeholder="45,00" autocomplete="off" aria-describedby="servico-preco-erro">
+            <p class="campo-erro" id="servico-preco-erro"></p>
+          </div>
+          <fieldset class="campo campo-largo" data-campo="desenho">
+            <legend>Desenho: <span class="campo-dica" data-desenho-escolhido></span></legend>
+            <div class="opcoes opcoes-desenho" data-desenhos></div>
+            <p class="campo-erro" role="alert"></p>
+          </fieldset>
+          <div class="cadastro-fim"><div data-aviso></div><button class="botao" type="submit">Adicionar serviço</button></div>
+        </form>
+        <div data-lista="servico"></div>
+      </section>
+    </div>
+  <noscript><p class="sem-js">Ative o JavaScript do navegador para ver os horários e agendar.</p></noscript>
+  </main>
+
+  <footer class="rodape">
+    <a class="marca" href="/" aria-label="Barbearia, página inicial"><img src="/img/marca.svg" alt="" width="32" height="32"><span>Barbearia</span></a>
+    <nav aria-label="Rodapé">
+      <ul>
+        <li><a href="/">Início</a></li>
+        <li><a href="/agendar.html">Agendar horário</a></li>
+        <li><a href="/meu-horario.html">Meu horário</a></li>
+        <li><a href="/agenda.html">Agenda</a></li>
+        <li><a href="/cadastros.html">Cadastros</a></li>
+      </ul>
+    </nav>
+  </footer>
+</body>
+</html>

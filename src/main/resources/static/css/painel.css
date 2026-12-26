@@ -1,0 +1,211 @@
+/* Agenda e cadastros: páginas de trabalho, feitas para uso rápido */
+.painel { padding: calc(var(--topo) + clamp(1.4rem, 3.4vw, 2.6rem)) var(--margem) 5rem; }
+
+/* Agenda */
+.agenda-topo { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0 2.5rem; }
+.totais { display: flex; flex-wrap: wrap; gap: .2rem 2rem; padding-bottom: 1.1rem; color: var(--camisa-suave); }
+.totais b { margin-right: .15em; color: var(--latao-claro); font: 400 2.6rem/1 var(--letreiro); }
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 1.1rem 2.5rem;
+  margin-top: .8rem;
+}
+.escolhas legend { margin-bottom: .45rem; padding: 0; color: var(--camisa-suave); }
+.escolhas > div { display: flex; flex-wrap: wrap; gap: .5rem; min-height: 2.9rem; }
+.escolhas label { position: relative; }
+.escolhas input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.escolhas label span {
+  display: grid;
+  place-items: center;
+  min-height: 2.9rem;
+  padding: .4rem 1.2rem;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgb(242 235 225 / .34);
+}
+.escolhas label span { transition: background-color .16s, box-shadow .16s, color .16s; }
+.escolhas input:checked + span { background: var(--latao); box-shadow: none; color: #1a0f0b; font-weight: 650; }
+.escolhas input:focus-visible + span { outline: 2px solid var(--latao-claro); outline-offset: 3px; }
+
+.navegar-data { display: flex; gap: .5rem; }
+.navegar-data .campo { flex: 1 1 10.5rem; }
+.navegar-data .campo input, .navegar-data .botao { height: 2.9rem; min-height: 0; }
+.navegar-data [data-dia] { flex: none; width: 2.9rem; padding: 0; font-size: 1.5rem; }
+
+/* O que chegou com a página aberta */
+.novidades { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; color: var(--camisa-suave); font-size: .9375rem; }
+.novidades .botao-texto { padding-inline: 0; }
+.novidades .falhou { color: var(--bordo-claro); }
+.menu a:has(.contador) { position: relative; }
+.contador {
+  position: absolute;
+  top: -.1rem;
+  left: calc(100% - .45rem);
+  min-width: 1.25rem;
+  padding: 0 .3rem;
+  border-radius: .7rem;
+  background: var(--latao);
+  color: #1a0f0b;
+  font-size: .8125rem;
+  font-weight: 700;
+  line-height: 1.25rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.dia-atual { margin: 2rem 0 0; font-size: 1.375rem; font-weight: 600; line-height: 1.3; }
+.dia-atual::first-letter { text-transform: uppercase; }
+
+.dia-atual + .pente { margin-top: 1rem; }
+.agendados { margin-top: 1.4rem; border-bottom: 1px solid var(--risco); }
+.agendado {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr) minmax(0, 1.15fr) 6.5rem auto;
+  align-items: center;
+  gap: .2rem 1.6rem;
+  min-height: 4.4rem;
+  padding: .6rem 0;
+  border-top: 1px solid var(--risco);
+}
+.agendado-hora { font-variant-numeric: tabular-nums; color: var(--camisa-suave); }
+.agendado-hora b { display: block; color: var(--latao-claro); font: 400 2.3rem/1 var(--letreiro); }
+.agendado-cliente { overflow-wrap: anywhere; }
+.agendado-cliente b { font-size: 1.125rem; font-weight: 600; }
+.agendado-cliente a { display: block; width: fit-content; padding: .2rem 0; color: var(--camisa-suave); font-variant-numeric: tabular-nums; }
+.agendado-novo { margin-left: .5rem; padding: .05rem .45rem; border-radius: 2px; background: var(--latao); color: #1a0f0b; font-size: .8125rem; font-weight: 650; }
+.agendado-servico { overflow-wrap: anywhere; }
+.agendado-servico small { display: block; color: var(--camisa-suave); font-size: .9375rem; }
+.agendado-preco { font-variant-numeric: tabular-nums; }
+
+/* Linhas da agenda e dos cadastros: destaque no mouse, dourado em quem chega e bordô em quem sai */
+.agendado, .cadastrado { position: relative; isolation: isolate; }
+.agendado::before, .cadastrado::before {
+  content: "";
+  position: absolute;
+  inset: 0 -1rem;
+  z-index: -1;
+  background: var(--laca);
+  box-shadow: inset 3px 0 0 var(--latao);
+  opacity: 0;
+  transition: opacity .16s;
+}
+.agendado:has(:focus-visible)::before, .cadastrado:has(:focus-visible)::before { opacity: 1; }
+.nova::before { animation: chegar 1.6s ease-out; }
+@keyframes chegar { from, 30% { background: rgb(201 164 92 / .34); opacity: 1; } }
+/* Fica dourada até a pessoa marcar como vista */
+.recem::before { background: rgb(201 164 92 / .2); box-shadow: inset 3px 0 0 var(--latao-claro); opacity: 1; }
+.agendado:focus { outline: none; }
+.saindo > * { opacity: .6; }
+.saindo::before { background: rgb(138 42 32 / .55); box-shadow: inset 3px 0 0 var(--bordo-claro); opacity: 1; }
+
+/* No pente da agenda, o dourado recolhe quando o horário é cancelado, e o horário da linha apontada estica */
+.pente-dentes i { transition: transform .22s cubic-bezier(.2, .7, .3, 1); }
+.pente-dentes i::after { transition: transform .45s cubic-bezier(.2, .7, .3, 1); }
+.pente-dentes i.realce { transform: scaleY(1.45); }
+.pente-dentes i.cheia.realce { transform: scaleY(1.1); }
+.pente-dentes i.realce::after { background: var(--latao-claro); }
+
+/* Cadastros */
+.cadastros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3rem clamp(2rem, 5vw, 5rem); margin-top: 1.2rem; }
+.cadastros h2 { margin-bottom: .8rem; font-size: 1.375rem; font-weight: 600; }
+.cadastro { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; padding: 1.3rem; background: var(--laca); box-shadow: inset 0 2px 0 var(--risco); }
+.cadastro::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--latao);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  transition: transform .36s cubic-bezier(.2, .7, .3, 1);
+}
+.cadastro:focus-within::before { transform: none; }
+.cadastro .campo input { background: var(--fundo); }
+.campo-largo, .cadastro-fim { grid-column: 1 / -1; }
+.cadastro-fim { display: flex; flex-wrap: wrap; gap: 1rem .7rem; }
+.cadastro-fim > :is([data-aviso], .campo-dica) { flex: 1 0 100%; }
+.cadastro-fim [data-aviso]:empty { display: none; }
+
+/* Botões de marcar: os serviços do barbeiro e o desenho do serviço */
+.opcoes { display: flex; flex-wrap: wrap; gap: .5rem; min-height: 2.9rem; }
+.opcao {
+  position: relative;
+  min-height: 2.9rem;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgb(242 235 225 / .34);
+  transition: background-color .16s, box-shadow .16s;
+}
+.opcao input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.opcao:has(:checked) { background: var(--laca-alta); box-shadow: inset 0 0 0 2px var(--latao); }
+.opcao:has(:focus-visible) { outline: 2px solid var(--latao-claro); outline-offset: 3px; }
+.opcao:has([aria-invalid="true"]) { box-shadow: inset 0 0 0 1px var(--bordo-claro); }
+.opcao.com-icone { gap: .55rem; padding: .35rem 1rem .35rem .8rem; overflow-wrap: anywhere; }
+.opcao.com-icone .icone { width: 1.9rem; }
+.opcoes-desenho { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.opcoes-desenho .opcao { display: grid; place-items: center; min-height: 3.6rem; }
+.opcoes-desenho .icone { width: min(2.5rem, 76%); }
+
+.cadastrados { margin-top: .6rem; }
+.cadastros .estado-vazio { padding-top: 1.7rem; }
+.cadastrado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 4.2rem;
+  padding: .6rem 0;
+  border-bottom: 1px solid var(--risco);
+}
+.cadastrado b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.cadastrado-dados { flex: 1 1 0; min-width: 0; }
+.cadastrado-dados > span { color: var(--camisa-suave); font-variant-numeric: tabular-nums; }
+.cadastrado-alerta { color: var(--bordo-claro); font-size: .9375rem; line-height: 1.4; }
+.cadastrado-acoes { flex: none; display: flex; flex-wrap: wrap; gap: .5rem; }
+.servicos-feitos { display: flex; flex-wrap: wrap; gap: .1rem 1.1rem; margin-top: .25rem; font-size: .9375rem; overflow-wrap: anywhere; }
+.servicos-feitos .com-icone { gap: .4rem; }
+.servicos-feitos .icone { width: 1.75rem; }
+
+/* A linha aberta para edição usa o mesmo formulário do cadastro */
+.cadastrado.editando { display: block; padding: .8rem 0; }
+.cadastrado.editando::before { display: none; }
+.cadastro:focus { outline: none; }
+
+/* Desativados: recolhidos embaixo da lista */
+.desativados summary { padding: 1rem 0; color: var(--camisa-suave); cursor: pointer; }
+.desativados .cadastrados { margin-top: 0; border-top: 1px solid var(--risco); }
+.desativados .cadastrado > :not(.cadastrado-acoes) { opacity: .7; }
+
+.cadastrado .cadastrado-acoes .botao, .agendado .botao { flex: none; min-height: 2.75rem; padding-inline: 1rem; }
+
+@media (hover: hover) {
+  .agendado:hover::before, .cadastrado:hover::before { opacity: 1; }
+  .cadastro:hover::before { transform: none; }
+  .opcao:not(:has(:checked, [aria-invalid="true"])):hover { box-shadow: inset 0 0 0 1px var(--latao); }
+  .desativados summary:hover { color: var(--camisa); }
+  .escolhas input:not(:checked):hover + span { box-shadow: inset 0 0 0 1px var(--latao); }
+}
+
+@media (max-width: 60rem) {
+  .cadastros { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 26rem) {
+  .opcoes-desenho { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 44rem) {
+  .navegar-data { flex-wrap: wrap; width: 100%; }
+  .navegar-data .campo { flex-basis: 8.5rem; min-width: 0; }
+  .totais { padding-bottom: .4rem; }
+  .totais b { font-size: 2.2rem; }
+  .agendado { grid-template-columns: 5rem minmax(0, 1fr) auto; gap: .3rem 1rem; padding: .9rem 0; }
+  .agendado-hora { grid-row: 1 / 4; align-self: start; }
+  .agendado-cliente, .agendado-servico { grid-column: 2 / 4; }
+  .agendado-cliente a { padding: .55rem 0; }
+  .agendado-preco { grid-column: 2; }
+  .cadastro { margin-inline: calc(var(--margem) * -1); padding: 1.3rem var(--margem); }
+  .cadastro-fim .botao { flex: 1 0 40%; }
+  .cadastrado { flex-wrap: wrap; padding: .9rem 0; }
+  .cadastrado-acoes { flex: 1 0 100%; }
+}

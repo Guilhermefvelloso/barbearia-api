@@ -34,6 +34,20 @@ public class AgendamentoController {
         return service.listarDoDia(barbeiroId, data);
     }
 
+    /** Com o dia inicial e o final incluídos. Sem barbeiroId, junta todos. */
+    @GetMapping("/agenda")
+    public AgendaResponse mostrarAgenda(
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate,
+            @RequestParam(required = false) Long barbeiroId) {
+        return service.mostrarAgenda(de, ate, barbeiroId);
+    }
+
+    @GetMapping("/recentes")
+    public List<ItemDaAgendaResponse> listarRecentes() {
+        return service.listarRecentes();
+    }
+
     @GetMapping("/{id}")
     public AgendamentoResponse buscar(@PathVariable Long id) {
         return service.buscar(id);
@@ -42,6 +56,13 @@ public class AgendamentoController {
     @PostMapping
     public ResponseEntity<AgendamentoResponse> agendar(@Valid @RequestBody AgendamentoRequest dados) {
         AgendamentoResponse criado = service.agendar(dados);
+        return ResponseEntity.created(URI.create("/agendamentos/" + criado.id())).body(criado);
+    }
+
+    @PostMapping("/por-telefone")
+    public ResponseEntity<AgendamentoConfirmadoResponse> agendarPorTelefone(
+            @Valid @RequestBody AgendamentoPorTelefoneRequest dados) {
+        AgendamentoConfirmadoResponse criado = service.agendarPorTelefone(dados);
         return ResponseEntity.created(URI.create("/agendamentos/" + criado.id())).body(criado);
     }
 

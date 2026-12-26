@@ -51,6 +51,17 @@ public class ClienteService {
         repository.delete(encontrar(id));
     }
 
+    /**
+     * Reconhece pelo telefone quem já tem cadastro. O nome guardado não muda, porque qualquer pessoa
+     * pode digitar o telefone de outra.
+     */
+    @Transactional
+    public Cliente encontrarOuCadastrar(ClienteRequest dados) {
+        String telefone = dados.telefoneSoComDigitos();
+        return repository.findByTelefone(telefone)
+                .orElseGet(() -> repository.save(new Cliente(dados.nome().strip(), telefone)));
+    }
+
     public Cliente encontrar(Long id) {
         return repository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Cliente %d não encontrado.".formatted(id)));

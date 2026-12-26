@@ -27,5 +27,9 @@ public record ServicoRequest(
         @NotNull(message = "Informe o preço")
         @DecimalMin(value = "0.00", message = "O preço não pode ser negativo")
         @Digits(integer = 8, fraction = 2, message = "Use no máximo 2 casas decimais")
-        BigDecimal preco) {
+        BigDecimal preco,
+
+        @Schema(example = "CORTE")
+        @NotNull(message = "Escolha o desenho")
+        Desenho desenho) {
 }

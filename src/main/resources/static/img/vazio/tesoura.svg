@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs>
+    <g id="lamina">
+      <path fill="#f2ebe1" d="M76 88l-1.5-54L80 6l6 40v42z"/>
+      <path fill="#bdaea0" d="M80 6l6 40v42h-5z"/>
+      <path fill="none" stroke="#c9a45c" stroke-width="7" d="M80 90l3.5 27"/>
+      <circle cx="87" cy="131" r="15" fill="none" stroke="#c9a45c" stroke-width="6"/>
+    </g>
+  </defs>
+  <use href="#lamina" transform="rotate(-17 80 84)"/>
+  <use href="#lamina" transform="matrix(-1 0 0 1 160 0) rotate(-17 80 84)"/>
+  <path fill="none" stroke="#c9a45c" stroke-width="5" stroke-linecap="round" d="M111 141q7 12 19 9"/>
+  <circle cx="80" cy="84" r="7" fill="#120a09"/>
+  <circle cx="80" cy="84" r="3.5" fill="#f2dda4"/>
+</svg>

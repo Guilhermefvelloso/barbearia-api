@@ -1,0 +1,10 @@
+# Vale por cima do application.yml: mesmo num computador com o aviso ligado, os testes não enviam nada.
+barbearia:
+  avisos:
+    canal: nenhum
+    whatsapp:
+      telefone: ""
+      chave: ""
+    telegram:
+      token: ""
+      chat-id: ""

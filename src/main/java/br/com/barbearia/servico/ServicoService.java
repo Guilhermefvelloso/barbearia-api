@@ -16,8 +16,8 @@ public class ServicoService {
         this.repository = repository;
     }
 
-    public List<ServicoResponse> listarAtivos() {
-        return repository.findByAtivoTrueOrderByNomeAsc().stream().map(ServicoResponse::de).toList();
+    public List<ServicoResponse> listar(boolean ativo) {
+        return repository.findByAtivoOrderByNomeAsc(ativo).stream().map(ServicoResponse::de).toList();
     }
 
     public ServicoResponse buscar(Long id) {
@@ -26,14 +26,14 @@ public class ServicoService {
 
     @Transactional
     public ServicoResponse cadastrar(ServicoRequest dados) {
-        Servico servico = new Servico(dados.nome().strip(), dados.duracaoMinutos(), dados.preco());
+        Servico servico = new Servico(dados.nome().strip(), dados.duracaoMinutos(), dados.preco(), dados.desenho());
         return ServicoResponse.de(repository.save(servico));
     }
 
     @Transactional
     public ServicoResponse atualizar(Long id, ServicoRequest dados) {
         Servico servico = encontrar(id);
-        servico.atualizar(dados.nome().strip(), dados.duracaoMinutos(), dados.preco());
+        servico.atualizar(dados.nome().strip(), dados.duracaoMinutos(), dados.preco(), dados.desenho());
         return ServicoResponse.de(servico);
     }
 
@@ -41,6 +41,13 @@ public class ServicoService {
     @Transactional
     public void desativar(Long id) {
         encontrar(id).desativar();
+    }
+
+    @Transactional
+    public ServicoResponse reativar(Long id) {
+        Servico servico = encontrar(id);
+        servico.reativar();
+        return ServicoResponse.de(servico);
     }
 
     public Servico encontrar(Long id) {

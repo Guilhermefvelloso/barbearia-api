@@ -2,7 +2,7 @@
 
 # 💈 Barbearia API
 
-**API REST de agendamento para barbearias**
+**API REST e site de agendamento para barbearias**
 
 ![Java](https://img.shields.io/badge/Java_21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring_Boot_4-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
@@ -11,16 +11,28 @@
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 ![Swagger](https://img.shields.io/badge/Swagger-85EA2D?style=for-the-badge&logo=swagger&logoColor=black)
 ![JUnit](https://img.shields.io/badge/JUnit-25A162?style=for-the-badge&logo=junit5&logoColor=white)
+![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
+![GSAP](https://img.shields.io/badge/GSAP-0AE448?style=for-the-badge&logo=gsap&logoColor=black)
 
 </div>
 
 ## ✨ Funcionalidades
 
+- **Site:** agendamento em etapas, agenda e cadastros, no computador e no celular.
 - **Clientes:** cadastro com telefone único, guardado só com números.
-- **Barbeiros:** cadastro com horário de início e fim do expediente.
-- **Serviços:** catálogo com duração em minutos e preço.
-- **Agendamentos:** marcação sem horários sobrepostos, com agenda do dia e cancelamento.
-- **Horários livres:** opções de 15 em 15 minutos, dentro do expediente do barbeiro.
+- **Barbeiros:** cadastro com horário de início e fim do expediente e os serviços que cada um faz.
+- **Serviços:** catálogo com duração em minutos, preço e um desenho para cada serviço.
+- **Edição sem surpresa:** mudar expediente, preço, duração ou serviços não altera o que já está agendado.
+- **Desativar e reativar:** barbeiros e serviços saem do site sem perder o registro e podem voltar depois.
+- **Agendamentos:** marcação sem horários sobrepostos e só com quem faz o serviço, com cancelamento.
+- **Serviços adicionais:** o cliente junta vários serviços no mesmo horário e vê o preço e o tempo totais. Só aparecem os barbeiros que fazem todos.
+- **Meu horário:** com o código recebido ao agendar e o telefone, o cliente vê e cancela o próprio agendamento.
+- **Agenda:** todos os barbeiros juntos, por dia e em ordem de horário, com o total e o valor previsto.
+- **Novidades na tela:** com a Agenda aberta, um agendamento novo aparece em até 10 segundos, com destaque, contador e som opcional.
+- **Aviso no celular:** WhatsApp ou Telegram ao agendar e ao cancelar, sem nome nem telefone do cliente.
+- **Cliente que volta:** quem já tem cadastro agenda de novo usando o mesmo telefone.
+- **Horários livres:** opções de 15 em 15 minutos, dentro do expediente do barbeiro. Os dias com vaga ficam em destaque e os lotados, desativados.
+- **Dados da barbearia:** nome, WhatsApp, endereço e Instagram em um só lugar. O site mostra só o que estiver preenchido.
 - **Erros claros:** a resposta mostra qual campo está errado e por quê.
 - **Documentação interativa:** todos os endpoints podem ser testados pelo Swagger.
 
@@ -28,10 +40,13 @@
 
 ```mermaid
 flowchart LR
-    A[Cliente HTTP] --> B[Controller]
+    S[Site] --> B[Controller]
+    A[Cliente HTTP] --> B
     B --> C[Service]
     C --> D[Repository]
     D --> E[(PostgreSQL)]
+    C -. depois de salvar .-> F[Aviso]
+    F -.-> G[WhatsApp ou Telegram]
 ```
 
 | Camada | Responsabilidade |
@@ -40,6 +55,21 @@ flowchart LR
 | **Service** | Aplica as regras e controla a transação |
 | **Repository** | Conversa com o banco |
 | **Flyway** | Cria e versiona as tabelas |
+| **Aviso** | Escolhe o canal com Factory Method e envia em segundo plano |
+
+## 🖥️ Site
+
+| Página | O que faz |
+|---|---|
+| `/` | Apresenta os serviços e os barbeiros |
+| `/agendar.html` | Agenda em etapas: serviço, adicionais, barbeiro, data, horário, contato e confirmação |
+| `/meu-horario.html` | Mostra e cancela o agendamento de quem informa o código e o telefone |
+| `/agenda.html` | Mostra os agendamentos de hoje, de amanhã, dos próximos 7 dias ou de uma data, com filtro por barbeiro, e cancela |
+| `/cadastros.html` | Adiciona, edita, desativa e reativa barbeiros e serviços |
+
+Feito com HTML, CSS e JavaScript puros, com animações em GSAP. Tudo fica em `src/main/resources/static` e nada é carregado de outros sites.
+
+**Atenção:** ainda não há login. Quem tiver o endereço consegue abrir a agenda, com o nome e o telefone dos clientes, e os cadastros.
 
 ## 🔗 Endpoints
 
@@ -51,11 +81,23 @@ flowchart LR
 | `PUT` | `/clientes/{id}` · `/barbeiros/{id}` · `/servicos/{id}` | Atualiza |
 | `DELETE` | `/clientes/{id}` | Exclui |
 | `DELETE` | `/barbeiros/{id}` · `/servicos/{id}` | Desativa, mantendo o registro |
+| `PATCH` | `/barbeiros/{id}/reativar` · `/servicos/{id}/reativar` | Reativa |
+| `GET` | `/barbeiros?ativo=false` · `/servicos?ativo=false` | Lista os desativados |
 | `POST` | `/agendamentos` | Marca um horário |
+| `POST` | `/agendamentos/por-telefone` | Marca um horário com nome e telefone, sem precisar do ID do cliente |
 | `GET` | `/agendamentos?barbeiroId=1&data=2027-01-15` | Mostra a agenda do dia de um barbeiro |
+| `GET` | `/agendamentos/agenda?de=2027-01-15&ate=2027-01-21` | Mostra a agenda de todos, com total e valor previsto. Aceita `barbeiroId` e até 31 dias |
+| `GET` | `/agendamentos/recentes` | Lista os 50 últimos que entraram, do mais novo para o mais antigo |
 | `GET` | `/agendamentos/{id}` | Busca um |
 | `PATCH` | `/agendamentos/{id}/cancelar` | Cancela, mantendo o registro |
+| `POST` | `/meu-horario` · `/meu-horario/cancelar` | Mostra ou cancela o agendamento do código e do telefone enviados |
 | `GET` | `/barbeiros/{id}/horarios-livres?data=2027-01-15&servicoId=1` | Mostra os horários livres, de 15 em 15 minutos |
+| `GET` | `/barbeiros/{id}/dias-livres?de=2027-01-15&ate=2027-01-28&servicoId=1` | Lista os dias que ainda têm horário livre, em até 31 dias |
+| `GET` | `/barbearia` | Mostra os dados da barbearia que estão preenchidos |
+
+Os serviços adicionais são opcionais. Para marcar, envie `"adicionalIds": [2, 3]` junto com o `servicoId`. Para consultar horários e dias livres, acrescente `&adicionalIds=2,3`.
+
+Ao marcar, a resposta traz o `codigo` do cliente, usado em `/meu-horario`.
 
 ## 🚀 Como rodar
 
@@ -71,7 +113,63 @@ docker compose up -d
 
 No Windows, use `.\mvnw spring-boot:run`.
 
-Depois, abra **http://localhost:8080/swagger-ui.html**.
+Depois, abra o site em **http://localhost:8080**. Na primeira vez, abra **Cadastros** e adicione primeiro os serviços e depois os barbeiros, marcando o que cada um faz.
+
+A documentação da API fica em **http://localhost:8080/swagger-ui.html**.
+
+## 🏪 Dados da barbearia
+
+Ficam em `src/main/resources/application.yml`. Preencha entre as aspas e reinicie a API:
+
+```yaml
+barbearia:
+  dados:
+    nome: "Barbearia do Zé"
+    whatsapp: "(21) 99999-1234"
+    endereco: "Rua das Flores, 10, Centro"
+    instagram: "@barbeariadoze"
+```
+
+- O nome aparece no rodapé, no título das páginas e, no computador, também no topo. Os contatos aparecem no rodapé, com link.
+- O que estiver vazio não aparece no site.
+- WhatsApp ou Instagram em um formato inválido também não aparece, e o log explica como corrigir.
+- Para não publicar algum dado no Git, deixe o campo vazio e use uma variável de ambiente: `BARBEARIA_DADOS_NOME`, `BARBEARIA_DADOS_WHATSAPP`, `BARBEARIA_DADOS_ENDERECO` ou `BARBEARIA_DADOS_INSTAGRAM`.
+
+## 🔑 Meu horário
+
+- O código tem 10 letras e números sorteados, como `ABCDE-FGHJK`, e aparece uma única vez, na confirmação.
+- O banco guarda só um resumo do código (SHA-256). Um código perdido não pode ser recuperado, e nesse caso a barbearia cancela pela Agenda.
+- Se o código e o telefone não forem do mesmo agendamento, a mensagem é sempre a mesma e não diz qual dos dois está errado.
+- Depois de 10 erros em 15 minutos no mesmo endereço de rede, é preciso esperar. A contagem fica na memória e zera quando a API reinicia.
+- Agendamentos feitos antes dessa função continuam valendo, mas não têm código.
+
+## 🔔 Aviso no celular
+
+É opcional e vem desligado. A mensagem leva só o tipo do aviso, o serviço, o barbeiro, a data e a hora:
+
+```text
+Novo agendamento
+Serviço: Corte
+Barbeiro: Carlos
+Data: 15/01/2027 às 14:00
+```
+
+Para ligar, crie as variáveis de ambiente do canal escolhido e reinicie a API:
+
+| Variável | Valor |
+|---|---|
+| `AVISO_CANAL` | `whatsapp`, `telegram` ou `nenhum` (padrão) |
+| `AVISO_WHATSAPP_TELEFONE` | Seu número com código do país, como `+5521999991234` |
+| `AVISO_WHATSAPP_CHAVE` | A chave que o [CallMeBot](https://www.callmebot.com/blog/free-api-whatsapp-messages/) envia para o seu WhatsApp |
+| `AVISO_TELEGRAM_TOKEN` | O token que o [BotFather](https://t.me/BotFather) mostra ao criar o bot |
+| `AVISO_TELEGRAM_CHAT` | O ID da conversa que recebe os avisos |
+
+No Windows, procure por **Editar as variáveis de ambiente para sua conta** no menu Iniciar. Depois de criar, feche e abra de novo o terminal ou o editor.
+
+- O aviso sai depois que o agendamento é salvo. Se ele falhar, o agendamento continua valendo.
+- Se faltar alguma variável, a API funciona normalmente e o log diz qual falta, sem mostrar os valores.
+- O CallMeBot é um serviço de terceiros, gratuito só para uso pessoal.
+- **Nunca** coloque telefone, chave ou token no código ou no Git.
 
 ## 🧪 Testes
 
@@ -79,12 +177,16 @@ Depois, abra **http://localhost:8080/swagger-ui.html**.
 ./mvnw test
 ```
 
-Os testes de integração criam um PostgreSQL descartável no Docker. Com o Docker fechado, eles são ignorados.
+Os testes de integração criam um PostgreSQL descartável no Docker. Com o Docker fechado, eles são ignorados. Nenhum teste envia mensagens de verdade.
 
 ## 🗺️ Próximos passos
 
 - [x] Cadastros de clientes, barbeiros e serviços
 - [x] Agendamento sem horários sobrepostos
 - [x] Consulta de horários livres
-- [ ] Notificações
-- [ ] Login e interface web
+- [x] Site com agendamento, agenda e cadastros
+- [x] Serviços por barbeiro, edição e reativação
+- [x] Agenda com todos os barbeiros e avisos de novos agendamentos
+- [x] Serviços adicionais, dias com vaga e dados da barbearia
+- [x] Consulta e cancelamento pelo próprio cliente
+- [ ] Login
