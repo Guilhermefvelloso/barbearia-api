@@ -2,10 +2,14 @@ package br.com.barbearia.acesso;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
-import java.time.Clock;
 import java.util.Map;
+import java.util.function.Supplier;
 
+import br.com.barbearia.comum.LimiteDeTentativas;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -60,8 +64,11 @@ class LoginDoAdministradorTest {
         assertThat(dados.senha()).isEqualTo(senha);
     }
 
+    /** O limite é testado em LimiteDeTentativasTest. Aqui, deixa passar tudo. */
     private static LoginDoAdministrador login(AdministradorProperties dados) {
-        return new LoginDoAdministrador(dados, Clock.systemUTC());
+        LimiteDeTentativas limite = mock(LimiteDeTentativas.class);
+        when(limite.limitar(any(), any(), any())).thenAnswer(chamada -> chamada.<Supplier<?>>getArgument(2).get());
+        return new LoginDoAdministrador(new Administrador(dados), limite);
     }
 
     private static Authentication entrar(LoginDoAdministrador login, String usuario, String senha) {

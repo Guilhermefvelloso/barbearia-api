@@ -32,6 +32,8 @@ public class AgendamentoService {
 
     private static final int INTERVALO_MINUTOS = 15;
     private static final int MAXIMO_DE_DIAS = 31;
+    /** A Vercel recusa respostas com mais de 4,5 MB. Mesmo com nomes longos e adicionais, estes cabem. */
+    static final int MAXIMO_NA_AGENDA = 2500;
     private static final int DIAS_DOS_PROXIMOS = 30;
     private static final Limit RECENTES = Limit.of(50);
 
@@ -60,8 +62,12 @@ public class AgendamentoService {
 
     public AgendaResponse mostrarAgenda(LocalDate de, LocalDate ate, Long barbeiroId) {
         exigirPeriodoValido(de, ate);
-        return AgendaResponse.de(
-                repository.buscarAgenda(barbeiroId, de.atStartOfDay(), ate.plusDays(1).atStartOfDay()));
+        List<Agendamento> agenda =
+                repository.buscarAgenda(barbeiroId, de.atStartOfDay(), ate.plusDays(1).atStartOfDay());
+        if (agenda.size() > MAXIMO_NA_AGENDA) {
+            throw new RegraNegocioException("São agendamentos demais para mostrar de uma vez. Escolha menos dias.");
+        }
+        return AgendaResponse.de(agenda);
     }
 
     /** Quantos ainda vão começar, contando hoje como o primeiro dos 30 dias, e qual é o primeiro deles. */

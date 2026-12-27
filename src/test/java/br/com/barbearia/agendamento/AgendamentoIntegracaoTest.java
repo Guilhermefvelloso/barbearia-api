@@ -1,5 +1,6 @@
 package br.com.barbearia.agendamento;
 
+import static br.com.barbearia.TamanhoDasRespostasTest.LIMITE_DA_VERCEL;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.contains;
@@ -17,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -250,6 +252,32 @@ class AgendamentoIntegracaoTest {
 
         agenda("2027-01-15", "2027-01-14", null).andExpect(status().is(422));
         agenda("2027-01-15", "amanha", null).andExpect(status().isBadRequest());
+    }
+
+    /** O pior caso: o máximo de linhas, todas com nomes de 100 letras e com três adicionais. */
+    @Test
+    void aAgendaCheiaCabeNaVercelEAcimaDissoPedeMenosDias() throws Exception {
+        jdbc.execute("""
+                UPDATE clientes SET nome = repeat('ã', 100);
+                UPDATE barbeiros SET nome = repeat('ã', 100);
+                UPDATE servicos SET nome = repeat('ã', 100);
+                INSERT INTO servicos (nome, duracao_minutos, preco) VALUES (repeat('ã', 100), 5, 10.00);
+                INSERT INTO agendamentos (cliente_id, barbeiro_id, servico_id, inicio, fim, preco)
+                SELECT 1, 1, 1, inicio, inicio + interval '5 minutes', 45.00
+                FROM generate_series(timestamp '2027-02-01', timestamp '2027-02-28', interval '5 minutes') inicio
+                LIMIT 2500;
+                INSERT INTO agendamentos_adicionais SELECT a.id, s FROM agendamentos a, generate_series(2, 4) s""");
+
+        String cheia = agenda("2027-02-01", "2027-02-28", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(AgendamentoService.MAXIMO_NA_AGENDA))
+                .andExpect(jsonPath("$.agendamentos[2499].adicionais.length()").value(3))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(cheia.getBytes(StandardCharsets.UTF_8)).hasSizeLessThan(LIMITE_DA_VERCEL);
+
+        inserirDireto("2027-02-28T10:00", "2027-02-28T10:30");
+        agenda("2027-02-01", "2027-02-28", null).andExpect(status().is(422)).andExpect(jsonPath("$.detail")
+                .value("São agendamentos demais para mostrar de uma vez. Escolha menos dias."));
+        agenda("2027-02-28", "2027-02-28", null).andExpect(jsonPath("$.total").value(1));
     }
 
     @Test

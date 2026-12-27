@@ -1,5 +1,7 @@
 package br.com.barbearia;
 
+import static br.com.barbearia.TamanhoDasRespostasTest.LIMITE_DA_VERCEL;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -11,6 +13,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
+
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -20,6 +24,7 @@ import org.springframework.boot.testcontainers.service.connection.ServiceConnect
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
@@ -53,6 +58,9 @@ class ApiIntegracaoTest {
     @Autowired
     private MockMvc mvc;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
     @Test
     void cadastraBuscaAtualizaEExcluiCliente() throws Exception {
         enviar(post("/clientes"), """
@@ -70,6 +78,24 @@ class ApiIntegracaoTest {
 
         mvc.perform(delete("/clientes/1")).andExpect(status().isNoContent());
         mvc.perform(get("/clientes/1")).andExpect(status().isNotFound());
+    }
+
+    @Test
+    void listaOsClientesEmPaginasQueCabemNaVercel() throws Exception {
+        jdbc.update("""
+                INSERT INTO clientes (nome, telefone)
+                SELECT repeat('ã', 95) || lpad(n::text, 5, '0'), 21900000000 + n FROM generate_series(1, 1001) n""");
+
+        String primeira = mvc.perform(get("/clientes")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1000))
+                .andExpect(jsonPath("$[999].id").value(1000))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(primeira.getBytes(StandardCharsets.UTF_8)).hasSizeLessThan(LIMITE_DA_VERCEL);
+
+        mvc.perform(get("/clientes").param("pagina", "2")).andExpect(jsonPath("$[*].id", contains(1001)));
+        mvc.perform(get("/clientes").param("pagina", "1000000")).andExpect(jsonPath("$", empty()));
+        mvc.perform(get("/clientes").param("pagina", "0")).andExpect(status().isBadRequest());
+        mvc.perform(get("/clientes").param("pagina", "1000001")).andExpect(status().isBadRequest());
     }
 
     @Test

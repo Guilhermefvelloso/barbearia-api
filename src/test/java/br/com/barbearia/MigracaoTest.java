@@ -16,12 +16,13 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
-/** Atualiza um banco que já tinha cadastros, como o de quem usava a versão anterior. */
+/** Atualiza um banco que já tinha cadastros, como o de quem usava a versão anterior. Ele ordena textos como o do Neon. */
 @Testcontainers(disabledWithoutDocker = true)
 class MigracaoTest {
 
     @Container
-    static final PostgreSQLContainer BANCO = new PostgreSQLContainer("postgres:17");
+    static final PostgreSQLContainer BANCO =
+            new PostgreSQLContainer("postgres:17").withEnv("POSTGRES_INITDB_ARGS", "--locale=C.UTF-8");
 
     private static final Map<String, String> DESENHO_ESPERADO = Map.ofEntries(
             Map.entry("Corte", "CORTE"),
@@ -89,6 +90,21 @@ class MigracaoTest {
         assertThat(agendamentos()).hasSize(2).isEqualTo(antes);
         assertThat(contar("agendamentos WHERE codigo_resumo IS NOT NULL")).isZero();
         assertThat(contar("agendamentos_adicionais")).isZero();
+    }
+
+    @Test
+    void osNomesFicamEmOrdemAlfabetica() {
+        migrarAte("8");
+        jdbc.execute("""
+                INSERT INTO clientes (nome, telefone)
+                VALUES ('Zé', '21900000001'), ('bia', '21900000002'), ('Álvaro', '21900000003'), ('Caio', '21900000004')""");
+
+        migrarAte("latest");
+
+        assertThat(jdbc.queryForList("SELECT nome FROM clientes ORDER BY nome", String.class))
+                .containsExactly("Álvaro", "bia", "Caio", "Zé");
+        assertThat(contar("information_schema.columns WHERE column_name = 'nome' AND table_schema = 'public'"))
+                .isEqualTo(contar("information_schema.columns WHERE column_name = 'nome' AND collation_name = 'pt-BR-x-icu'"));
     }
 
     private List<Map<String, Object>> agendamentos() {

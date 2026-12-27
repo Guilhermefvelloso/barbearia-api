@@ -10,6 +10,11 @@ spring:
     hibernate:
       # O Flyway cria as tabelas; o Hibernate só confere se batem com as classes
       ddl-auto: validate
+  session:
+    jdbc:
+      # As tabelas do login também são do Flyway, e as sessões vencidas saem do banco a cada login
+      initialize-schema: never
+      cleanup-cron: "-"
 
 server:
   port: ${PORT:8080}

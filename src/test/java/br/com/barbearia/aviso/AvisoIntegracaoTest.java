@@ -13,6 +13,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import br.com.barbearia.ComoAdministrador;
 import br.com.barbearia.aviso.ServidorFalso.Pedido;
 import com.jayway.jsonpath.JsonPath;
+import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -59,7 +60,6 @@ class AvisoIntegracaoTest {
     @DynamicPropertySource
     static void ligarOAviso(DynamicPropertyRegistry propriedades) {
         propriedades.add("barbearia.avisos.canal", () -> "whatsapp");
-        propriedades.add("barbearia.avisos.tempo-limite", () -> "2s");
         propriedades.add("barbearia.avisos.whatsapp.endereco", () -> CALLMEBOT.endereco() + "/whatsapp.php");
         propriedades.add("barbearia.avisos.whatsapp.telefone", () -> "+5521977776666");
         propriedades.add("barbearia.avisos.whatsapp.chave", () -> "chave-inventada");
@@ -76,6 +76,9 @@ class AvisoIntegracaoTest {
 
     @Autowired
     private ApplicationEventPublisher eventos;
+
+    @Autowired
+    private HikariDataSource conexoes;
 
     @BeforeEach
     void responderBem() {
@@ -107,14 +110,20 @@ class AvisoIntegracaoTest {
                 .isEqualTo("Agendamento cancelado\nServiço: Corte + Barba\nBarbeiro: Carlos\nData: 15/01/2030 às 14:00");
     }
 
+    /** A instância abre poucas conexões. Uma presa até o CallMeBot responder faria falta aos outros pedidos. */
     @Test
-    void soAvisaDepoisDeSalvar() throws Exception {
+    void soAvisaDepoisDeSalvarEDeDevolverAConexaoDoBanco() throws Exception {
+        AtomicInteger emUso = new AtomicInteger(-1);
         AtomicInteger salvos = new AtomicInteger();
-        CALLMEBOT.antesDeResponder(() -> salvos.set(contarAgendamentos()));
+        CALLMEBOT.antesDeResponder(() -> {
+            emUso.set(conexoes.getHikariPoolMXBean().getActiveConnections());
+            salvos.set(contarAgendamentos());
+        });
 
         agendar("2030-01-15T14:00").andExpect(status().isCreated());
 
         proximoTexto();
+        assertThat(emUso).hasValue(0);
         assertThat(salvos).hasValue(1);
     }
 
@@ -134,23 +143,31 @@ class AvisoIntegracaoTest {
         assertThat(CALLMEBOT.pedidos.poll(500, TimeUnit.MILLISECONDS)).isNull();
     }
 
+    /** Depois da resposta, a hospedagem pode parar a instância. O que ficasse para depois se perderia. */
     @Test
-    void aRespostaNaoEsperaOAviso() throws Exception {
-        CountDownLatch travado = new CountDownLatch(1);
-        CALLMEBOT.antesDeResponder(() -> {
-            try {
-                travado.await(10, TimeUnit.SECONDS);
-            } catch (InterruptedException ex) {
-                Thread.currentThread().interrupt();
-            }
-        });
+    void oAvisoSaiAntesDaResposta() throws Exception {
+        CALLMEBOT.antesDeResponder(() -> esperar(new CountDownLatch(1), 300));
 
-        // O CallMeBot só responde depois do countDown. Se a resposta esperasse por ele, o aviso já estaria na lista.
         agendar("2030-01-15T14:00").andExpect(status().isCreated());
-        assertThat(CALLMEBOT.pedidos).isEmpty();
+        assertThat(CALLMEBOT.pedidos).hasSize(1);
 
-        travado.countDown();
-        assertThat(proximoTexto()).startsWith("Novo agendamento");
+        mvc.perform(patch("/agendamentos/1/cancelar")).andExpect(status().isOk());
+        assertThat(CALLMEBOT.pedidos).hasSize(2);
+        CALLMEBOT.pedidos.clear();
+    }
+
+    @Test
+    void seOAvisoDemorarARespostaSaiNoTempoLimiteEOAgendamentoVale(CapturedOutput saida) throws Exception {
+        CountDownLatch liberado = new CountDownLatch(1);
+        CALLMEBOT.antesDeResponder(() -> esperar(liberado, 30_000));
+
+        agendar("2030-01-15T14:00").andExpect(status().isCreated());
+
+        assertThat(CALLMEBOT.pedidos).as("o CallMeBot ainda está preso").isEmpty();
+        assertThat(contarAgendamentos()).isEqualTo(1);
+        assertThat(saida.getAll()).contains("Aviso não enviado: não respondeu em 3000 ms.");
+        liberado.countDown();
+        proximoTexto();
     }
 
     @Test
@@ -159,10 +176,9 @@ class AvisoIntegracaoTest {
 
         agendar("2030-01-15T14:00").andExpect(status().isCreated());
         proximoTexto();
-        esperarNoLog(saida, "Aviso não enviado");
 
         assertThat(contarAgendamentos()).isEqualTo(1);
-        assertThat(saida.getAll()).contains("HTTP 203")
+        assertThat(saida.getAll()).contains("Aviso não enviado", "HTTP 203")
                 .doesNotContain("chave-inventada", "977776666", "whatsapp.php", "apikey=", "Maria", "988887777");
     }
 
@@ -188,11 +204,11 @@ class AvisoIntegracaoTest {
         return jdbc.queryForObject("SELECT count(*) FROM agendamentos", Integer.class);
     }
 
-    private static void esperarNoLog(CapturedOutput saida, String texto) throws InterruptedException {
-        long limite = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
-        while (!saida.getAll().contains(texto)) {
-            assertThat(System.nanoTime()).as("não apareceu no log: " + texto).isLessThan(limite);
-            Thread.sleep(20);
+    private static void esperar(CountDownLatch liberado, long milissegundos) {
+        try {
+            liberado.await(milissegundos, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
         }
     }
 }

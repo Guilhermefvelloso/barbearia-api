@@ -4,6 +4,7 @@ import java.util.List;
 
 import br.com.barbearia.comum.ConflitoException;
 import br.com.barbearia.comum.RecursoNaoEncontradoException;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,14 +12,17 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class ClienteService {
 
+    static final int POR_PAGINA = 1000;
+
     private final ClienteRepository repository;
 
     public ClienteService(ClienteRepository repository) {
         this.repository = repository;
     }
 
-    public List<ClienteResponse> listar() {
-        return repository.findAllByOrderByNomeAsc().stream().map(ClienteResponse::de).toList();
+    public List<ClienteResponse> listar(int pagina) {
+        return repository.findAllByOrderByNomeAscIdAsc(PageRequest.of(pagina - 1, POR_PAGINA)).stream()
+                .map(ClienteResponse::de).toList();
     }
 
     public ClienteResponse buscar(Long id) {

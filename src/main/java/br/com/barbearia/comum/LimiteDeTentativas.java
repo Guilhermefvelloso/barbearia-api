@@ -4,52 +4,42 @@ import java.net.InetAddress;
 import java.net.UnknownHostException;
 import java.time.Clock;
 import java.time.Duration;
-import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.HexFormat;
-import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.function.Supplier;
 
-/** Freia quem tenta adivinhar códigos ou senhas. Conta por rede, na memória: reiniciar a API zera a contagem. */
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Component;
+
+/** Freia quem tenta adivinhar códigos ou senhas. Conta por rede, no banco, para valer em todas as instâncias da API. */
+@Component
 public class LimiteDeTentativas {
 
     public static final int MAXIMO_DE_ERROS = 10;
     static final Duration JANELA = Duration.ofMinutes(15);
-    static final int MAXIMO_DE_REDES = 10_000;
     private static final int BYTES_DA_REDE_IPV6 = 8;
 
-    private record Contagem(int erros, Instant zeraEm) {
-    }
-
+    private final JdbcClient banco;
     private final Clock relogio;
-    private final Class<? extends RuntimeException> erro;
-    private final Map<String, Contagem> porRede = new LinkedHashMap<>() {
-        /** Acima do máximo, sai a mais antiga, para a memória não crescer sem fim. */
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<String, Contagem> maisAntiga) {
-            return size() > MAXIMO_DE_REDES;
-        }
-    };
 
-    /** O tipo diz qual exceção é um erro de quem tenta. As outras não contam. */
-    public LimiteDeTentativas(Clock relogio, Class<? extends RuntimeException> erro) {
+    public LimiteDeTentativas(JdbcClient banco, Clock relogio) {
+        this.banco = banco;
         this.relogio = relogio;
-        this.erro = erro;
     }
 
     /** Só quem erra gasta tentativa, mas ela é contada antes da conferência. Assim, uma rajada não passa do limite. */
-    public <T> T limitar(String endereco, Supplier<T> conferencia) {
+    public <T> T limitar(Tentativa tipo, String endereco, Supplier<T> conferencia) {
         String rede = redeDe(endereco);
-        contar(rede);
+        OffsetDateTime zeraEm = contar(tipo, rede);
         boolean errou = false;
         try {
             return conferencia.get();
         } catch (RuntimeException ex) {
-            errou = erro.isInstance(ex);
+            errou = tipo.errouCom(ex);
             throw ex;
         } finally {
             if (!errou) {
-                devolver(rede);
+                devolver(tipo, rede, zeraEm);
             }
         }
     }
@@ -67,21 +57,43 @@ public class LimiteDeTentativas {
         }
     }
 
-    private synchronized void contar(String rede) {
-        Instant agora = relogio.instant();
-        Contagem atual = porRede.get(rede);
-        if (atual == null || !agora.isBefore(atual.zeraEm())) {
-            porRede.remove(rede);
-            atual = new Contagem(0, agora.plus(JANELA));
-        }
-        if (atual.erros() == MAXIMO_DE_ERROS) {
-            throw new MuitasTentativasException(Duration.between(agora, atual.zeraEm()));
-        }
-        porRede.put(rede, new Contagem(atual.erros() + 1, atual.zeraEm()));
+    /** Num comando só, para duas instâncias não contarem a mesma tentativa. Devolve quando a contagem zera. */
+    private OffsetDateTime contar(Tentativa tipo, String rede) {
+        OffsetDateTime agora = OffsetDateTime.now(relogio);
+        apagarVencidas(agora);
+        return banco.sql("""
+                        INSERT INTO tentativas (tipo, rede, erros, zera_em) VALUES (:tipo, :rede, 1, :zeraEm)
+                        ON CONFLICT (tipo, rede) DO UPDATE SET erros = tentativas.erros + 1
+                        WHERE tentativas.erros < :maximo
+                        RETURNING zera_em""")
+                .param("tipo", tipo.name()).param("rede", rede)
+                .param("zeraEm", agora.plus(JANELA)).param("maximo", MAXIMO_DE_ERROS)
+                .query(OffsetDateTime.class).optional()
+                .orElseThrow(() -> new MuitasTentativasException(quantoFalta(tipo, rede, agora)));
     }
 
-    private synchronized void devolver(String rede) {
-        porRede.computeIfPresent(rede, (chave, atual) ->
-                atual.erros() == 1 ? null : new Contagem(atual.erros() - 1, atual.zeraEm()));
+    /** Pula as que outra instância já está apagando, para uma não esperar a outra. */
+    private void apagarVencidas(OffsetDateTime agora) {
+        banco.sql("""
+                        DELETE FROM tentativas WHERE (tipo, rede) IN (
+                            SELECT tipo, rede FROM tentativas WHERE zera_em <= :agora FOR UPDATE SKIP LOCKED)""")
+                .param("agora", agora).update();
+    }
+
+    private Duration quantoFalta(Tentativa tipo, String rede, OffsetDateTime agora) {
+        return banco.sql("SELECT zera_em FROM tentativas WHERE tipo = :tipo AND rede = :rede")
+                .param("tipo", tipo.name()).param("rede", rede)
+                .query(OffsetDateTime.class).optional()
+                .map(zeraEm -> Duration.between(agora, zeraEm)).orElse(Duration.ZERO);
+    }
+
+    /** Quem não tem mais nenhum erro sai do banco. Se a contagem recomeçou nesse meio tempo, não há o que devolver. */
+    private void devolver(Tentativa tipo, String rede, OffsetDateTime zeraEm) {
+        banco.sql("""
+                        MERGE INTO tentativas USING (SELECT 1) AS uma_vez
+                        ON tipo = :tipo AND rede = :rede AND zera_em = :zeraEm
+                        WHEN MATCHED AND erros = 1 THEN DELETE
+                        WHEN MATCHED THEN UPDATE SET erros = erros - 1""")
+                .param("tipo", tipo.name()).param("rede", rede).param("zeraEm", zeraEm).update();
     }
 }

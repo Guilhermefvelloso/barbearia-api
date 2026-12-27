@@ -36,6 +36,7 @@
 - **Horários livres:** opções de 15 em 15 minutos, dentro do expediente do barbeiro. Os dias com vaga ficam em destaque e os lotados, desativados.
 - **Dados da barbearia:** nome, WhatsApp, endereço e Instagram em um só lugar. O site mostra só o que estiver preenchido.
 - **Erros claros:** a resposta mostra qual campo está errado e por quê.
+- **Várias instâncias:** o login e os limites de tentativas ficam no banco, então duas ou mais cópias da API trabalham juntas.
 - **Documentação interativa:** depois de entrar, todos os endpoints podem ser testados pelo Swagger.
 
 ## 🏗️ Como funciona
@@ -48,18 +49,19 @@ flowchart LR
     B --> C[Service]
     C --> D[Repository]
     D --> E[(PostgreSQL)]
-    C -. depois de salvar .-> F[Aviso]
+    B -. depois de salvar .-> F[Aviso]
     F -.-> G[WhatsApp ou Telegram]
 ```
 
 | Camada | Responsabilidade |
 |---|---|
 | **Spring Security** | Exige login em tudo, menos nas rotas da lista pública |
+| **Spring Session** | Guarda no banco o login de quem entrou |
 | **Controller** | Recebe o pedido e valida os campos |
 | **Service** | Aplica as regras e controla a transação |
 | **Repository** | Conversa com o banco |
 | **Flyway** | Cria e versiona as tabelas |
-| **Aviso** | Escolhe o canal com Factory Method e envia em segundo plano |
+| **Aviso** | Escolhe o canal com Factory Method e envia antes da resposta, com tempo limite |
 
 ## 🖥️ Site
 
@@ -95,7 +97,7 @@ Quem abre uma página protegida sem entrar vai para o login e, depois dele, volt
 
 | Método | Rota | O que faz |
 |---|---|---|
-| `GET` | `/clientes` | Lista |
+| `GET` | `/clientes?pagina=1` | Lista em ordem alfabética, até 1.000 por página |
 | `GET` | `/barbeiros?ativo=false` · `/servicos?ativo=false` | Lista os desativados |
 | `GET` | `/clientes/{id}` · `/barbeiros/{id}` · `/servicos/{id}` | Busca um |
 | `POST` | `/clientes` · `/barbeiros` · `/servicos` | Cadastra |
@@ -105,7 +107,7 @@ Quem abre uma página protegida sem entrar vai para o login e, depois dele, volt
 | `PATCH` | `/barbeiros/{id}/reativar` · `/servicos/{id}/reativar` | Reativa |
 | `POST` | `/agendamentos` | Marca um horário |
 | `GET` | `/agendamentos?barbeiroId=1&data=2027-01-15` | Mostra a agenda do dia de um barbeiro |
-| `GET` | `/agendamentos/agenda?de=2027-01-15&ate=2027-01-21` | Mostra a agenda de todos, com total e valor previsto. Aceita `barbeiroId` e até 31 dias |
+| `GET` | `/agendamentos/agenda?de=2027-01-15&ate=2027-01-21` | Mostra a agenda de todos, com total e valor previsto. Aceita `barbeiroId`, até 31 dias e até 2.500 agendamentos |
 | `GET` | `/agendamentos/proximos` | Conta os que ainda vão começar nos próximos 30 dias e mostra o primeiro. Aceita `barbeiroId` |
 | `GET` | `/agendamentos/recentes` | Lista os 50 últimos que entraram, do mais novo para o mais antigo |
 | `GET` | `/agendamentos/{id}` | Busca um |
@@ -158,10 +160,11 @@ No Windows:
 Bom saber:
 
 - Não existe senha padrão. Se faltar uma das variáveis, a área fica bloqueada, o log diz qual falta e o site do cliente continua funcionando.
-- O login vale por 8 horas sem uso. Com a Agenda aberta, ele não acaba. Reiniciar a API pede o login de novo.
+- O login vale por 8 horas sem uso. Com a Agenda aberta, ele não acaba.
+- Ele fica no banco e continua valendo quando a API reinicia. Trocar o usuário ou a senha encerra todos os logins abertos.
 - Depois de 10 erros em 15 minutos no mesmo endereço de rede, é preciso esperar.
 - O cookie da sessão é `HttpOnly` e `SameSite=Lax`, e passa a `Secure` quando o acesso é por HTTPS.
-- Na internet, use sempre HTTPS. Se ele ficar em um proxy na frente da API, defina também `SERVER_FORWARD_HEADERS_STRATEGY=native`, para a API reconhecer o HTTPS e o endereço de cada visitante.
+- Na internet, use sempre HTTPS. Na [Vercel](#%EF%B8%8F-vercel-e-neon), tudo já vem configurado. Em outra hospedagem com um proxy na frente da API, defina também `SERVER_FORWARD_HEADERS_STRATEGY=native`, para ela reconhecer o HTTPS e o endereço de cada visitante.
 - **Nunca** coloque a senha no código ou no Git.
 
 ## 🏪 Dados da barbearia
@@ -187,7 +190,7 @@ barbearia:
 - O código tem 10 letras e números sorteados, como `ABCDE-FGHJK`, e aparece uma única vez, na confirmação.
 - O banco guarda só um resumo do código (SHA-256). Um código perdido não pode ser recuperado, e nesse caso a barbearia cancela pela Agenda.
 - Se o código e o telefone não forem do mesmo agendamento, a mensagem é sempre a mesma e não diz qual dos dois está errado.
-- Depois de 10 erros em 15 minutos no mesmo endereço de rede, é preciso esperar. A contagem fica na memória e zera quando a API reinicia.
+- Depois de 10 erros em 15 minutos no mesmo endereço de rede, é preciso esperar.
 - Agendamentos feitos antes dessa função continuam valendo, mas não têm código.
 
 ## 🔔 Aviso no celular
@@ -213,10 +216,38 @@ Para ligar, crie as variáveis de ambiente do canal escolhido e reinicie a API:
 
 No Windows, o passo a passo é o mesmo do [Login](#-login).
 
-- O aviso sai depois que o agendamento é salvo. Se ele falhar, o agendamento continua valendo.
+- O aviso sai depois que o agendamento é salvo e antes de a API responder. Ele tem 3 segundos para isso. Se falhar ou demorar, o agendamento continua valendo.
 - Se faltar alguma variável, a API funciona normalmente e o log diz qual falta, sem mostrar os valores.
 - O CallMeBot é um serviço de terceiros, gratuito só para uso pessoal.
 - **Nunca** coloque telefone, chave ou token no código ou no Git.
+
+## ☁️ Vercel e Neon
+
+A API está preparada para rodar no [Container Runtime](https://vercel.com/docs/functions/runtimes/container) da Vercel, com o PostgreSQL no [Neon](https://neon.com). No computador, nada muda.
+
+1. Na Vercel, crie um projeto a partir deste repositório. O `vercel.json` já escolhe o contêiner e a região de São Paulo. A primeira publicação não funciona, porque ainda falta o banco.
+2. Na aba **Storage** do projeto, crie e conecte um banco do Neon na região de São Paulo, sem prefixo nas variáveis. As que começam com `PG` aparecem sozinhas.
+3. Em **Settings**, **Environment Variables**, crie as outras. Marque as senhas e as chaves como **Sensitive**.
+4. Deixe todas só em **Production**, para uma publicação de teste não mexer nos dados de verdade.
+5. Publique de novo. Uma variável nova ou alterada só vale para as próximas publicações.
+
+| Variável | Obrigatória | O que é |
+|---|---|---|
+| `PORT` | Sim | A porta em que a API atende e para onde a Vercel manda os pedidos. Use `8080` |
+| `PGHOST` · `PGDATABASE` · `PGUSER` · `PGPASSWORD` | Sim | O banco. O Neon cria as quatro |
+| `PGHOST_UNPOOLED` | Não | O endereço direto do banco, usado só para criar as tabelas. O Neon também cria |
+| `ADMIN_USUARIO` · `ADMIN_SENHA` | Sim | O [login](#-login) da área da barbearia |
+| `AVISO_CANAL` e as outras `AVISO_` | Não | O [aviso no celular](#-aviso-no-celular) |
+| `BARBEARIA_DADOS_`… | Não | Os [dados da barbearia](#-dados-da-barbearia), se não estiverem no `application.yml` |
+
+Bom saber:
+
+- O `Dockerfile` liga o perfil `producao`: banco só com SSL e certificado conferido, poucas conexões por instância, cookies `Secure` e Swagger desligado.
+- Se faltar uma variável do banco, a API não liga, e o log diz qual falta. O banco começa vazio, e o Flyway cria as tabelas na primeira vez.
+- A Vercel desliga as instâncias sem uso. O primeiro acesso depois disso demora alguns segundos a mais.
+- Nenhuma resposta pode passar de 4,5 MB. Ao trocar o vídeo da capa, em `static/videos/hero.mp4`, use um arquivo menor que isso. Um teste confere todos os arquivos do site.
+- O IP de quem visita vem do cabeçalho que a Vercel escreve. Se outro proxy ficar na frente dela, os limites de tentativas contariam o endereço dele.
+- Deixe ligada a **Deployment Protection** padrão, para as publicações antigas não ficarem abertas.
 
 ## 🧪 Testes
 
@@ -224,7 +255,7 @@ No Windows, o passo a passo é o mesmo do [Login](#-login).
 ./mvnw test
 ```
 
-Cada rota é testada com e sem login. Os testes de integração criam um PostgreSQL descartável no Docker. Com o Docker fechado, eles são ignorados. Nenhum teste envia mensagens de verdade.
+Cada rota é testada com e sem login. Os testes de integração criam um PostgreSQL descartável no Docker, e um deles liga duas instâncias da API no mesmo banco. Com o Docker fechado, eles são ignorados. Nenhum teste envia mensagens de verdade.
 
 ## 🗺️ Próximos passos
 
@@ -237,3 +268,5 @@ Cada rota é testada com e sem login. Os testes de integração criam um Postgre
 - [x] Serviços adicionais, dias com vaga e dados da barbearia
 - [x] Consulta e cancelamento pelo próprio cliente
 - [x] Login da área da barbearia
+- [x] Preparação para a Vercel, com o banco no Neon
+- [ ] Publicação

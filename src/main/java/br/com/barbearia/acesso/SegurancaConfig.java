@@ -12,6 +12,7 @@ import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.session.autoconfigure.DefaultCookieSerializerCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
@@ -57,9 +58,10 @@ class SegurancaConfig {
     private static final RequestMatcher NAVEGACAO = new AndRequestMatcher(rotas(GET, "/**"), paginaHtml());
 
     @Bean
-    SecurityFilterChain seguranca(HttpSecurity http,
+    SecurityFilterChain seguranca(HttpSecurity http, SessaoDoAdministrador sessao,
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver erros) throws Exception {
         return http
+                .securityContext(quem -> quem.securityContextRepository(sessao))
                 .authorizeHttpRequests(rotas -> rotas
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(SITE, API_DO_SITE).permitAll()
@@ -75,7 +77,6 @@ class SegurancaConfig {
                         .failureHandler((pedido, resposta, erro) -> erros.resolveException(pedido, resposta, null, erro)))
                 .logout(saida -> saida
                         .logoutUrl("/sair")
-                        .deleteCookies("JSESSIONID")
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
                 .exceptionHandling(recusa -> recusa
                         .authenticationEntryPoint(pedirLogin(erros))
@@ -83,12 +84,20 @@ class SegurancaConfig {
                                 erros.resolveException(pedido, resposta, null, erro)))
                 // A página pedida vai no endereço do login. Guardada aqui, ela criaria uma sessão para cada visitante.
                 .requestCache(pedidos -> pedidos.requestCache(new NullRequestCache()))
-                // O navegador só pode guardar o site. O resto não, para o botão Voltar não mostrar clientes depois de Sair.
                 .headers(cabecalhos -> cabecalhos
+                        // Quem entrou por HTTPS só volta por HTTPS. Os subdomínios podem ser outros sites, então ficam de fora.
+                        .httpStrictTransportSecurity(https -> https.includeSubDomains(false))
+                        // O navegador só pode guardar o site. O resto não, para o Voltar não mostrar clientes depois de Sair.
                         .cacheControl(guardar -> guardar.disable())
                         .addHeaderWriter(new DelegatingRequestMatcherHeaderWriter(
                                 new NegatedRequestMatcher(SITE), new CacheControlHeadersWriter())))
                 .build();
+    }
+
+    /** O id da sessão já é um texto simples. Em Base64, um cookie inventado viraria bytes que o banco não aceita. */
+    @Bean
+    DefaultCookieSerializerCustomizer cookieDaSessao() {
+        return cookie -> cookie.setUseBase64Encoding(false);
     }
 
     /** Uma página leva ao login e volta para ela depois. Uma chamada da API recebe o erro 401 em JSON. */

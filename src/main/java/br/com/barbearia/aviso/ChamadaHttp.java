@@ -8,7 +8,6 @@ import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -17,25 +16,24 @@ import java.util.stream.Collectors;
 /** Faz a chamada com tempo limite. Os erros saem sem o endereço, porque ele leva a chave ou o token. */
 class ChamadaHttp {
 
-    private final HttpClient cliente;
     private final Duration limite;
 
     ChamadaHttp(Duration limite) {
-        this.cliente = HttpClient.newBuilder().connectTimeout(limite).build();
         this.limite = limite;
     }
 
     HttpResponse<String> fazer(HttpRequest pedido) throws AvisoNaoEnviadoException, InterruptedException {
-        // O limite vale para a chamada inteira, até o fim da resposta
-        CompletableFuture<HttpResponse<String>> chamada = cliente.sendAsync(pedido, BodyHandlers.ofString());
+        // Um cliente por chamada: se a instância for pausada, uma conexão guardada para a próxima já estaria morta
+        HttpClient cliente = HttpClient.newBuilder().connectTimeout(limite).build();
         try {
-            return chamada.get(limite.toMillis(), TimeUnit.MILLISECONDS);
+            // O limite vale para a chamada inteira, até o fim da resposta
+            return cliente.sendAsync(pedido, BodyHandlers.ofString()).get(limite.toMillis(), TimeUnit.MILLISECONDS);
         } catch (TimeoutException ex) {
             throw new AvisoNaoEnviadoException("não respondeu em %d ms".formatted(limite.toMillis()));
         } catch (ExecutionException ex) {
             throw new AvisoNaoEnviadoException("falha na conexão (%s)".formatted(ex.getCause().getClass().getSimpleName()));
         } finally {
-            chamada.cancel(true);
+            cliente.shutdownNow();
         }
     }
 

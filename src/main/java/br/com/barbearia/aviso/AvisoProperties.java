@@ -9,7 +9,7 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
 @ConfigurationProperties("barbearia.avisos")
 record AvisoProperties(
         @DefaultValue("nenhum") String canal,
-        @DefaultValue("8s") Duration tempoLimite,
+        @DefaultValue("3s") Duration tempoLimite,
         @DefaultValue WhatsApp whatsapp,
         @DefaultValue Telegram telegram) {
 

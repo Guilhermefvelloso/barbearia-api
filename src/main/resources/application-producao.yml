@@ -1,0 +1,43 @@
+# Só para a Vercel com o Neon. Quem liga este perfil é o Dockerfile. No computador, vale apenas o application.yml.
+# O banco vem das variáveis de ambiente, com os nomes que o próprio Neon usa. Se faltar uma, a API não liga e o log diz
+# qual é (veja o BancoDeProducaoConfig).
+spring:
+  datasource:
+    # Sempre com SSL. O verify-full também confere se o servidor é mesmo o do Neon, com os certificados do Java.
+    url: "jdbc:postgresql://${PGHOST:}/${PGDATABASE:}?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory"
+    username: ${PGUSER}
+    password: ${PGPASSWORD}
+    hikari:
+      # Cada instância abre as suas conexões, então são poucas, e fecham quando ficam sem uso (tempos em ms)
+      maximum-pool-size: 2
+      minimum-idle: 0
+      idle-timeout: 10000
+      connection-timeout: 10000
+      validation-timeout: 1000
+      data-source-properties:
+        # Em segundos: não esperar para sempre por uma conexão que caiu no meio de uma consulta
+        socketTimeout: 30
+  flyway:
+    # O Neon recomenda fazer as migrações pela conexão direta. Sem a variável dela, vão pela mesma da API.
+    url: "jdbc:postgresql://${PGHOST_UNPOOLED:${PGHOST:}}/${PGDATABASE:}?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory"
+    user: ${PGUSER}
+    password: ${PGPASSWORD}
+  lifecycle:
+    # Ao desligar uma instância, a Vercel espera 30 segundos. Os pedidos em andamento têm este tempo para terminar.
+    timeout-per-shutdown-phase: 20s
+
+server:
+  # Sem a variável PORT no projeto, a Vercel procura a API na porta 80
+  port: ${PORT:80}
+  # O endereço de quem visita é lido pelo FiltroDaVercel
+  forward-headers-strategy: none
+  servlet:
+    session:
+      cookie:
+        secure: true
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

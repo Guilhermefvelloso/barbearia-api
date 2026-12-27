@@ -1,9 +1,8 @@
 package br.com.barbearia.agendamento;
 
-import java.time.Clock;
-
+import br.com.barbearia.aviso.EnviadorDeAvisos;
 import br.com.barbearia.comum.LimiteDeTentativas;
-import br.com.barbearia.comum.RecursoNaoEncontradoException;
+import br.com.barbearia.comum.Tentativa;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -20,19 +19,22 @@ public class MeuHorarioController {
 
     private final AgendamentoService service;
     private final LimiteDeTentativas limite;
+    private final EnviadorDeAvisos avisos;
 
-    public MeuHorarioController(AgendamentoService service, Clock relogio) {
+    public MeuHorarioController(AgendamentoService service, LimiteDeTentativas limite, EnviadorDeAvisos avisos) {
         this.service = service;
-        this.limite = new LimiteDeTentativas(relogio, RecursoNaoEncontradoException.class);
+        this.limite = limite;
+        this.avisos = avisos;
     }
 
     @PostMapping
     public MeuHorarioResponse ver(@Valid @RequestBody MeuHorarioRequest dados, HttpServletRequest pedido) {
-        return limite.limitar(pedido.getRemoteAddr(), () -> service.verPeloCodigo(dados));
+        return limite.limitar(Tentativa.MEU_HORARIO, pedido.getRemoteAddr(), () -> service.verPeloCodigo(dados));
     }
 
     @PostMapping("/cancelar")
     public MeuHorarioResponse cancelar(@Valid @RequestBody MeuHorarioRequest dados, HttpServletRequest pedido) {
-        return limite.limitar(pedido.getRemoteAddr(), () -> service.cancelarPeloCodigo(dados));
+        return avisos.enviarDepoisDe(() -> limite.limitar(Tentativa.MEU_HORARIO, pedido.getRemoteAddr(),
+                () -> service.cancelarPeloCodigo(dados)));
     }
 }

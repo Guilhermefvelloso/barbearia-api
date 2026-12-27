@@ -1,0 +1,6 @@
+# A imagem recebe só o que serve para compilar a API. Um arquivo novo, como um .env, já nasce de fora.
+*
+!.mvn
+!mvnw
+!pom.xml
+!src/main
