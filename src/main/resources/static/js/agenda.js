@@ -2,8 +2,8 @@ import { api } from './api.js';
 import { icone } from './desenhos.js';
 import { nomesDosServicos } from './horario.js';
 import {
-  aoVoltar, atualizarPente, avisar, carregar, confirmar, criar, dataExiste, dataPorExtenso, emMinutos, hoje, hora, link,
-  listaVazia, mostrarConteudo, pente, preco, retirar, somarDias, telefone,
+  aoVoltar, atualizarPente, avisar, botao, carregar, confirmar, criar, dataExiste, dataPorExtenso, emMinutos, hoje, hora,
+  link, listaVazia, mostrarConteudo, pente, preco, retirar, somarDias, telefone,
 } from './interface.js';
 import { atualizarLinhas, comMovimento, fechar, substituir } from './movimento.js';
 import { aoMudarSom, somBloqueado, somLigado, tocar, trocarSom } from './som.js';
@@ -22,7 +22,7 @@ let desativadosComHorario = [];
 // null mostra todos
 let barbeiroId = null;
 // Sem período, vale a data escolhida
-let periodo = 'hoje';
+let periodo = 'semana';
 let data = null;
 // O que foi pedido por último e o que a lista já mostra, para saber se é a mesma vista sendo atualizada
 let pedida = '';
@@ -136,8 +136,11 @@ campoData.addEventListener('change', () => {
 
 // ---------- Lista ----------
 
+/** Se os dias escolhidos estiverem vazios, traz junto quantos há nos próximos 30 e o primeiro. */
 async function buscarAgenda() {
-  const agenda = await api.agenda(...dias(), barbeiroId);
+  const barbeiro = barbeiroId;
+  const agenda = await api.agenda(...dias(), barbeiro);
+  if (!agenda.total) agenda.proximos = await api.proximos(barbeiro);
   // Alguém cadastrado depois que a página abriu
   if (agenda.agendamentos.some((agendado) => !acharBarbeiro(agendado.barbeiroId))) await buscarBarbeiros();
   return agenda;
@@ -163,7 +166,7 @@ function abrir() {
 }
 
 /** Outra vista entra direto, para folhear rápido. Na mesma, só o que mudou se mexe. */
-function mostrarAgenda({ total, valorPrevisto, agendamentos }) {
+function mostrarAgenda({ total, valorPrevisto, agendamentos, proximos }) {
   const atualizando = pedida === naTela;
   const trocar = atualizando ? substituir : mostrarConteudo;
   naTela = pedida;
@@ -179,7 +182,9 @@ function mostrarAgenda({ total, valorPrevisto, agendamentos }) {
   const secoes = [...porDia].map(secaoDoDia);
   const atual = atualizando && lista.querySelector('.dias:not(.saiu)');
   if (!agendamentos.length) {
-    if (!atualizando || !lista.querySelector('.estado-vazio:not(.saiu)')) trocar(lista, agendaVazia());
+    const vazia = atualizando && lista.querySelector('.estado-vazio:not(.saiu)');
+    if (vazia) atualizarVazia(vazia, agendaVazia(proximos));
+    else trocar(lista, agendaVazia(proximos));
   } else if (atual) {
     secoes.forEach((nova) => atualizarDia(atual, nova));
     atualizarLinhas(atual, secoes);
@@ -203,16 +208,42 @@ function nomeDoDia(dia) {
   return `${perto}${dataPorExtenso(dia)}`;
 }
 
-function agendaVazia() {
+function agendaVazia({ total, primeiro: proximo }) {
   const [primeiro, ultimo] = dias();
   const escolhido = barbeiros.find(({ id }) => id === barbeiroId);
   const quando = periodo === 'semana' ? 'nos próximos 7 dias' : `em ${dataPorExtenso(primeiro)}`;
   const nome = acharBarbeiro(barbeiroId)?.nome;
-  return listaVazia('cadeira', `Nenhum agendamento${nome ? ` com ${nome}` : ''} ${quando}.`,
+  const comQuem = nome ? ` com ${nome}` : '';
+  const vazia = listaVazia('cadeira', `Nenhum agendamento${comQuem} ${quando}.`,
+    ...(total ? [
+      criar('p', {},
+        `Há ${total} ${total === 1 ? 'agendamento' : 'agendamentos'}${comQuem} nos próximos 30 dias, ${total === 1 ? '' : 'o primeiro '}${diaEHora(proximo.inicio)}.`),
+      botao(total === 1 ? 'Ver o agendamento' : 'Ver o primeiro', () => irPara(proximo, barbeiroId), 'botao'),
+    ] : []),
     ultimo >= hoje() && (escolhido || !barbeiroId) && link('Agendar horário', `/agendar.html?${new URLSearchParams({
       ...(escolhido && { barbeiro: escolhido.id }),
       ...(periodo !== 'semana' && { data: primeiro }),
     })}`));
+  vazia.dataset.versao = `${vazia.textContent} ${proximo?.id}`;
+  return vazia;
+}
+
+/** "amanhã, às 14:00" ou "em sexta-feira, 15 de janeiro, às 14:00" */
+function diaEHora(inicio) {
+  const dia = inicio.slice(0, 10);
+  const quando = dia === hoje() ? 'hoje' : dia === somarDias(hoje(), 1) ? 'amanhã' : `em ${dataPorExtenso(dia)}`;
+  return `${quando}, às ${hora(inicio)}`;
+}
+
+/** Continua vazia, mas os próximos podem ter mudado. Troca só o texto e os botões, sem tirar o foco deles. */
+function atualizarVazia(atual, nova) {
+  if (atual.dataset.versao === nova.dataset.versao) return;
+  const texto = nova.querySelector('.estado-texto');
+  const antigo = atual.querySelector('.estado-texto');
+  const comFoco = antigo.contains(document.activeElement);
+  antigo.replaceWith(texto);
+  atual.dataset.versao = nova.dataset.versao;
+  if (comFoco) (texto.querySelector('button, a') ?? titulo).focus({ preventScroll: true });
 }
 
 function secaoDoDia([dia, agendados]) {
@@ -362,16 +393,20 @@ function anunciar(chegaram) {
   tocar();
 }
 
-/** Leva até a linha. Se ela não está na lista, abre o dia dela com todos os barbeiros. */
-async function irPara({ id, inicio }) {
+/** Leva até a linha. Se ela não está na lista, abre o dia dela, com todos os barbeiros ou só com o indicado. */
+async function irPara({ id, inicio }, barbeiro = null) {
   const acharLinha = () => lista.querySelector(`.agendado[data-id="${id}"]:not(.saiu)`);
   if (!acharLinha()) {
     escolherDia(inicio.slice(0, 10));
-    barbeiroId = null;
+    barbeiroId = barbeiro;
     await abrir();
   }
   const destino = acharLinha();
-  if (!destino) return;
+  if (!destino) {
+    // Foi cancelado nesse meio-tempo, e o botão clicado pode ter saído da tela
+    if (document.activeElement === document.body) titulo.focus({ preventScroll: true });
+    return;
+  }
   destino.tabIndex = -1;
   destino.focus({ preventScroll: true });
   destino.scrollIntoView({ block: 'center', behavior: comMovimento() ? 'smooth' : 'instant' });

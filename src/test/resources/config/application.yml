@@ -1,5 +1,8 @@
-# Vale por cima do application.yml: mesmo num computador com o aviso ligado, os testes não enviam nada.
+# Vale por cima do application.yml: num computador já configurado, os testes não enviam avisos nem usam o login de verdade.
 barbearia:
+  admin:
+    usuario: ""
+    senha: ""
   avisos:
     canal: nenhum
     whatsapp:

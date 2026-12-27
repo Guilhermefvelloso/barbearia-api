@@ -1,6 +1,6 @@
 import { api } from './api.js';
 import { icone } from './desenhos.js';
-import { aoVoltar, carregar, criar, duracao, emMinutos, link, listaVazia, mostrarConteudo, pente, preco } from './interface.js';
+import { aoVoltar, carregar, criar, duracao, emMinutos, linkDaArea, listaVazia, mostrarConteudo, pente, preco } from './interface.js';
 import { afastar, comMovimento, cortar, encaixar, gsap, ScrollTrigger, SplitText } from './movimento.js';
 
 const raiz = document.documentElement;
@@ -166,7 +166,7 @@ function mostrarServicos() {
     mostrar(servicos) {
       mostrados.set(mostrarServicos, JSON.stringify(servicos));
       if (!servicos.length) {
-        mostrarVazia(alvo, listaVazia('tesoura', 'Nenhum serviço cadastrado ainda.', link('Cadastrar serviço', '/cadastros.html')));
+        mostrarVazia(alvo, listaVazia('tesoura', 'Nenhum serviço cadastrado ainda.', linkDaArea('Cadastrar serviço', '/cadastros.html')));
         return;
       }
       mostrarConteudo(alvo, criar('ul', { class: 'placas' }, servicos.map((servico) => criar('li', {}, placa(servico)))));
@@ -251,7 +251,7 @@ function mostrarBarbeiros() {
       // Sem barbeiros não há pente para explicar
       achar('[data-legenda]').hidden = !barbeiros.length;
       if (!barbeiros.length) {
-        mostrarVazia(alvo, listaVazia('jaleco', 'Nenhum barbeiro cadastrado ainda.', link('Cadastrar barbeiro', '/cadastros.html')));
+        mostrarVazia(alvo, listaVazia('jaleco', 'Nenhum barbeiro cadastrado ainda.', linkDaArea('Cadastrar barbeiro', '/cadastros.html')));
         return;
       }
       // Todos no mesmo eixo de horas, para dar para comparar

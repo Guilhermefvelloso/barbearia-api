@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.jdbc.Sql;
 import org.springframework.test.json.JsonCompareMode;
@@ -38,6 +39,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
         "barbearia.dados.endereco=",
         "barbearia.dados.instagram="})
 @AutoConfigureMockMvc
+@Import(ComoAdministrador.class)
 @Testcontainers(disabledWithoutDocker = true)
 @Sql(statements = """
         TRUNCATE agendamentos_adicionais, agendamentos, barbeiros_servicos, clientes, barbeiros, servicos

@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -30,6 +31,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
+import br.com.barbearia.ComoAdministrador;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -41,6 +43,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
@@ -60,6 +63,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@Import(ComoAdministrador.class)
 @Testcontainers(disabledWithoutDocker = true)
 @Sql(statements = """
         TRUNCATE agendamentos_adicionais, agendamentos, barbeiros_servicos, clientes, barbeiros, servicos
@@ -255,6 +259,49 @@ class AgendamentoIntegracaoTest {
 
         agenda("2027-01-15", "2027-01-15", null)
                 .andExpect(jsonPath("$.agendamentos[*].barbeiroNome", contains("Carlos")));
+    }
+
+    @Test
+    void osProximosContamSoOsAtivosQueAindaVaoComecarEm30DiasDoBarbeiroEscolhido() throws Exception {
+        inserirDireto("2027-01-14 10:00", "2027-01-14 10:30"); // já começou
+        inserirDireto("2027-02-12 17:30", "2027-02-12 18:00"); // último horário do 30º dia
+        inserirDireto("2027-02-13 09:00", "2027-02-13 09:30"); // 31º dia
+        agendar(PEDRO, CORTE, "2027-01-20T10:00").andExpect(status().isCreated());
+        agendar(CARLOS, CORTE, "2027-01-25T14:00").andExpect(status().isCreated());
+        agendar(CARLOS, CORTE, "2027-01-15T14:00").andExpect(status().isCreated());
+        cancelar(6).andExpect(status().isOk());
+
+        proximos(null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(3))
+                .andExpect(jsonPath("$.primeiro.id").value(4))
+                .andExpect(jsonPath("$.primeiro.inicio").value("2027-01-20T10:00"));
+        proximos(CARLOS)
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.primeiro.id").value(5));
+        proximos(PEDRO)
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.primeiro.barbeiroNome").value("Pedro"));
+    }
+
+    @Test
+    void osProximosIncluemHojeEOHorarioQueComecaAgora() throws Exception {
+        inserirDireto("2027-01-14 10:05", "2027-01-14 10:35");
+        inserirDireto("2027-01-14 16:00", "2027-01-14 16:30");
+
+        proximos(null)
+                .andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.primeiro.inicio").value("2027-01-14T10:05"));
+    }
+
+    @Test
+    void semProximosOTotalEZeroENaoHaPrimeiro() throws Exception {
+        agendar(CARLOS, CORTE, "2027-01-20T14:00").andExpect(status().isCreated());
+
+        proximos(PEDRO)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total").value(0))
+                .andExpect(jsonPath("$.primeiro").value(nullValue()));
     }
 
     @Test
@@ -561,6 +608,11 @@ class AgendamentoIntegracaoTest {
 
     private ResultActions agenda(String de, String ate, Long barbeiroId) throws Exception {
         MockHttpServletRequestBuilder pedido = get("/agendamentos/agenda").param("de", de).param("ate", ate);
+        return mvc.perform(barbeiroId == null ? pedido : pedido.param("barbeiroId", barbeiroId.toString()));
+    }
+
+    private ResultActions proximos(Long barbeiroId) throws Exception {
+        MockHttpServletRequestBuilder pedido = get("/agendamentos/proximos");
         return mvc.perform(barbeiroId == null ? pedido : pedido.param("barbeiroId", barbeiroId.toString()));
     }
 

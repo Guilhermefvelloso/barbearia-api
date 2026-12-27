@@ -1,8 +1,11 @@
 /* Agenda e cadastros: páginas de trabalho, feitas para uso rápido */
 .painel { padding: calc(var(--topo) + clamp(1.4rem, 3.4vw, 2.6rem)) var(--margem) 5rem; }
 
+.painel-topo { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0 2.5rem; }
+/* Sair, no celular: largo o bastante para o dedo, com o texto encostado na margem */
+.painel-topo .botao-texto { min-width: 2.75rem; padding-inline: 0; text-align: right; }
+
 /* Agenda */
-.agenda-topo { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0 2.5rem; }
 .totais { display: flex; flex-wrap: wrap; gap: .2rem 2rem; padding-bottom: 1.1rem; color: var(--camisa-suave); }
 .totais b { margin-right: .15em; color: var(--latao-claro); font: 400 2.6rem/1 var(--letreiro); }
 .filtros {
@@ -197,7 +200,7 @@
 @media (max-width: 44rem) {
   .navegar-data { flex-wrap: wrap; width: 100%; }
   .navegar-data .campo { flex-basis: 8.5rem; min-width: 0; }
-  .totais { padding-bottom: .4rem; }
+  .totais { flex: 1 0 100%; padding-bottom: .4rem; }
   .totais b { font-size: 2.2rem; }
   .agendado { grid-template-columns: 5rem minmax(0, 1fr) auto; gap: .3rem 1rem; padding: .9rem 0; }
   .agendado-hora { grid-row: 1 / 4; align-self: start; }

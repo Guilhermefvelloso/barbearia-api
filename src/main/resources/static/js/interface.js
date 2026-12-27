@@ -126,10 +126,19 @@ export async function carregar(alvo, opcoes) {
 export const aoVoltar = (atualizar) =>
   window.addEventListener('pageshow', ({ persisted }) => persisted && atualizar());
 
+/** Troca esta página por outra, sem deixá-la no botão Voltar. Nunca responde, para nada mudar na tela até a outra chegar. */
+export function mudarDePagina(endereco) {
+  location.replace(endereco);
+  return new Promise(() => {});
+}
+
 export const botao = (texto, aoClicar, classe = 'botao botao-contorno') =>
   criar('button', { type: 'button', class: classe, onclick: aoClicar }, texto);
 
 export const link = (texto, href, classe = 'botao botao-contorno') => criar('a', { href, class: classe }, texto);
+
+/** Atalho que só aparece para quem entrou na área da barbearia. */
+export const linkDaArea = (texto, href) => link(texto, href, 'botao botao-contorno so-area');
 
 // Já nasce na página, vazia, para os leitores de tela anunciarem até o primeiro aviso
 const avisos = document.body.appendChild(criar('div', { class: 'avisos', role: 'status' }));

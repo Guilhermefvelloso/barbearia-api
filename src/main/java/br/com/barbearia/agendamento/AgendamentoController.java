@@ -43,6 +43,12 @@ public class AgendamentoController {
         return service.mostrarAgenda(de, ate, barbeiroId);
     }
 
+    /** Os que ainda vão começar nos próximos 30 dias. Sem barbeiroId, junta todos. */
+    @GetMapping("/proximos")
+    public ProximosResponse mostrarProximos(@RequestParam(required = false) Long barbeiroId) {
+        return service.mostrarProximos(barbeiroId);
+    }
+
     @GetMapping("/recentes")
     public List<ItemDaAgendaResponse> listarRecentes() {
         return service.listarRecentes();

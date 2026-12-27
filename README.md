@@ -6,6 +6,7 @@
 
 ![Java](https://img.shields.io/badge/Java_21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring_Boot_4-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
+![Spring Security](https://img.shields.io/badge/Spring_Security-6DB33F?style=for-the-badge&logo=springsecurity&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL_17-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
 ![Flyway](https://img.shields.io/badge/Flyway-CC0200?style=for-the-badge&logo=flyway&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
@@ -19,6 +20,7 @@
 ## ✨ Funcionalidades
 
 - **Site:** agendamento em etapas, agenda e cadastros, no computador e no celular.
+- **Área da barbearia:** a agenda, os cadastros e a documentação só abrem com usuário e senha.
 - **Clientes:** cadastro com telefone único, guardado só com números.
 - **Barbeiros:** cadastro com horário de início e fim do expediente e os serviços que cada um faz.
 - **Serviços:** catálogo com duração em minutos, preço e um desenho para cada serviço.
@@ -27,21 +29,22 @@
 - **Agendamentos:** marcação sem horários sobrepostos e só com quem faz o serviço, com cancelamento.
 - **Serviços adicionais:** o cliente junta vários serviços no mesmo horário e vê o preço e o tempo totais. Só aparecem os barbeiros que fazem todos.
 - **Meu horário:** com o código recebido ao agendar e o telefone, o cliente vê e cancela o próprio agendamento.
-- **Agenda:** todos os barbeiros juntos, por dia e em ordem de horário, com o total e o valor previsto.
+- **Agenda:** todos os barbeiros juntos, por dia e em ordem de horário, com o total e o valor previsto. Se os dias escolhidos estiverem vazios, mostra quantos vêm nos próximos 30 dias e leva ao primeiro.
 - **Novidades na tela:** com a Agenda aberta, um agendamento novo aparece em até 10 segundos, com destaque, contador e som opcional.
 - **Aviso no celular:** WhatsApp ou Telegram ao agendar e ao cancelar, sem nome nem telefone do cliente.
 - **Cliente que volta:** quem já tem cadastro agenda de novo usando o mesmo telefone.
 - **Horários livres:** opções de 15 em 15 minutos, dentro do expediente do barbeiro. Os dias com vaga ficam em destaque e os lotados, desativados.
 - **Dados da barbearia:** nome, WhatsApp, endereço e Instagram em um só lugar. O site mostra só o que estiver preenchido.
 - **Erros claros:** a resposta mostra qual campo está errado e por quê.
-- **Documentação interativa:** todos os endpoints podem ser testados pelo Swagger.
+- **Documentação interativa:** depois de entrar, todos os endpoints podem ser testados pelo Swagger.
 
 ## 🏗️ Como funciona
 
 ```mermaid
 flowchart LR
-    S[Site] --> B[Controller]
-    A[Cliente HTTP] --> B
+    S[Site] --> H[Spring Security]
+    A[Cliente HTTP] --> H
+    H --> B[Controller]
     B --> C[Service]
     C --> D[Repository]
     D --> E[(PostgreSQL)]
@@ -51,6 +54,7 @@ flowchart LR
 
 | Camada | Responsabilidade |
 |---|---|
+| **Spring Security** | Exige login em tudo, menos nas rotas da lista pública |
 | **Controller** | Recebe o pedido e valida os campos |
 | **Service** | Aplica as regras e controla a transação |
 | **Repository** | Conversa com o banco |
@@ -59,41 +63,57 @@ flowchart LR
 
 ## 🖥️ Site
 
-| Página | O que faz |
-|---|---|
-| `/` | Apresenta os serviços e os barbeiros |
-| `/agendar.html` | Agenda em etapas: serviço, adicionais, barbeiro, data, horário, contato e confirmação |
-| `/meu-horario.html` | Mostra e cancela o agendamento de quem informa o código e o telefone |
-| `/agenda.html` | Mostra os agendamentos de hoje, de amanhã, dos próximos 7 dias ou de uma data, com filtro por barbeiro, e cancela |
-| `/cadastros.html` | Adiciona, edita, desativa e reativa barbeiros e serviços |
+| Página | Acesso | O que faz |
+|---|---|---|
+| `/` | Livre | Apresenta os serviços e os barbeiros |
+| `/agendar.html` | Livre | Agenda em etapas: serviço, adicionais, barbeiro, data, horário, contato e confirmação |
+| `/meu-horario.html` | Livre | Mostra e cancela o agendamento de quem informa o código e o telefone |
+| `/entrar.html` | Livre | Pede o usuário e a senha. O link **Área da barbearia** fica no rodapé |
+| `/agenda.html` | Com login | Abre nos próximos 7 dias, separados por dia. Também mostra hoje, amanhã ou uma data, filtra por barbeiro e cancela |
+| `/cadastros.html` | Com login | Adiciona, edita, desativa e reativa barbeiros e serviços |
 
 Feito com HTML, CSS e JavaScript puros, com animações em GSAP. Tudo fica em `src/main/resources/static` e nada é carregado de outros sites.
 
-**Atenção:** ainda não há login. Quem tiver o endereço consegue abrir a agenda, com o nome e o telefone dos clientes, e os cadastros.
+Quem abre uma página protegida sem entrar vai para o login e, depois dele, volta para a página que pediu.
 
 ## 🔗 Endpoints
 
+**Livres**, usados pelas páginas do cliente. Nenhum mostra nome ou telefone de clientes:
+
 | Método | Rota | O que faz |
 |---|---|---|
-| `GET` | `/clientes` · `/barbeiros` · `/servicos` | Lista |
+| `GET` | `/barbeiros` · `/servicos` | Lista os ativos |
+| `GET` | `/barbeiros/{id}/horarios-livres?data=2027-01-15&servicoId=1` | Mostra os horários livres, de 15 em 15 minutos |
+| `GET` | `/barbeiros/{id}/dias-livres?de=2027-01-15&ate=2027-01-28&servicoId=1` | Lista os dias que ainda têm horário livre, em até 31 dias |
+| `POST` | `/agendamentos/por-telefone` | Marca um horário com nome e telefone, sem precisar do ID do cliente |
+| `POST` | `/meu-horario` · `/meu-horario/cancelar` | Mostra ou cancela o agendamento do código e do telefone enviados |
+| `GET` | `/barbearia` | Mostra os dados da barbearia que estão preenchidos |
+| `GET` | `/sessao` | Diz se quem pergunta entrou na área da barbearia |
+| `POST` | `/entrar` · `/sair` | Começa e encerra a sessão |
+
+**Só com login:**
+
+| Método | Rota | O que faz |
+|---|---|---|
+| `GET` | `/clientes` | Lista |
+| `GET` | `/barbeiros?ativo=false` · `/servicos?ativo=false` | Lista os desativados |
 | `GET` | `/clientes/{id}` · `/barbeiros/{id}` · `/servicos/{id}` | Busca um |
 | `POST` | `/clientes` · `/barbeiros` · `/servicos` | Cadastra |
 | `PUT` | `/clientes/{id}` · `/barbeiros/{id}` · `/servicos/{id}` | Atualiza |
 | `DELETE` | `/clientes/{id}` | Exclui |
 | `DELETE` | `/barbeiros/{id}` · `/servicos/{id}` | Desativa, mantendo o registro |
 | `PATCH` | `/barbeiros/{id}/reativar` · `/servicos/{id}/reativar` | Reativa |
-| `GET` | `/barbeiros?ativo=false` · `/servicos?ativo=false` | Lista os desativados |
 | `POST` | `/agendamentos` | Marca um horário |
-| `POST` | `/agendamentos/por-telefone` | Marca um horário com nome e telefone, sem precisar do ID do cliente |
 | `GET` | `/agendamentos?barbeiroId=1&data=2027-01-15` | Mostra a agenda do dia de um barbeiro |
 | `GET` | `/agendamentos/agenda?de=2027-01-15&ate=2027-01-21` | Mostra a agenda de todos, com total e valor previsto. Aceita `barbeiroId` e até 31 dias |
+| `GET` | `/agendamentos/proximos` | Conta os que ainda vão começar nos próximos 30 dias e mostra o primeiro. Aceita `barbeiroId` |
 | `GET` | `/agendamentos/recentes` | Lista os 50 últimos que entraram, do mais novo para o mais antigo |
 | `GET` | `/agendamentos/{id}` | Busca um |
 | `PATCH` | `/agendamentos/{id}/cancelar` | Cancela, mantendo o registro |
-| `POST` | `/meu-horario` · `/meu-horario/cancelar` | Mostra ou cancela o agendamento do código e do telefone enviados |
-| `GET` | `/barbeiros/{id}/horarios-livres?data=2027-01-15&servicoId=1` | Mostra os horários livres, de 15 em 15 minutos |
-| `GET` | `/barbeiros/{id}/dias-livres?de=2027-01-15&ate=2027-01-28&servicoId=1` | Lista os dias que ainda têm horário livre, em até 31 dias |
-| `GET` | `/barbearia` | Mostra os dados da barbearia que estão preenchidos |
+
+Um endpoint novo nasce protegido. Para deixá-lo livre, é preciso incluí-lo na lista do `SegurancaConfig`.
+
+Fora do site e do Swagger, todo `POST`, `PUT`, `PATCH` e `DELETE` precisa repetir, no cabeçalho `X-XSRF-TOKEN`, o valor do cookie `XSRF-TOKEN` que a API envia. É a proteção contra CSRF.
 
 Os serviços adicionais são opcionais. Para marcar, envie `"adicionalIds": [2, 3]` junto com o `servicoId`. Para consultar horários e dias livres, acrescente `&adicionalIds=2,3`.
 
@@ -102,6 +122,8 @@ Ao marcar, a resposta traz o `codigo` do cliente, usado em `/meu-horario`.
 ## 🚀 Como rodar
 
 Você precisa do **JDK 21** e do **Docker** aberto.
+
+Antes da primeira vez, crie o usuário e a senha da área da barbearia, como explica a seção [Login](#-login).
 
 ```bash
 # 1. Suba o banco
@@ -113,9 +135,34 @@ docker compose up -d
 
 No Windows, use `.\mvnw spring-boot:run`.
 
-Depois, abra o site em **http://localhost:8080**. Na primeira vez, abra **Cadastros** e adicione primeiro os serviços e depois os barbeiros, marcando o que cada um faz.
+Depois, abra o site em **http://localhost:8080**. Na primeira vez, clique em **Área da barbearia**, no rodapé, e entre. Em **Cadastros**, adicione primeiro os serviços e depois os barbeiros, marcando o que cada um faz.
 
-A documentação da API fica em **http://localhost:8080/swagger-ui.html**.
+A documentação da API fica em **http://localhost:8080/swagger-ui.html** e também pede o login.
+
+## 🔒 Login
+
+A área da barbearia tem um único usuário administrador, definido em duas variáveis de ambiente:
+
+| Variável | Valor |
+|---|---|
+| `ADMIN_USUARIO` | O nome que você vai digitar para entrar |
+| `ADMIN_SENHA` | Uma senha longa, como uma frase com mais de 12 caracteres |
+
+No Windows:
+
+1. No menu Iniciar, procure por **Editar as variáveis de ambiente para sua conta** e abra.
+2. Na lista de cima, clique em **Novo**. No nome, escreva `ADMIN_USUARIO`. No valor, o usuário que você escolheu. Clique em **OK**.
+3. Clique em **Novo** outra vez e faça o mesmo com `ADMIN_SENHA` e a sua senha.
+4. Clique em **OK** para fechar a janela. Depois, feche e abra de novo o terminal ou o editor e rode a API.
+
+Bom saber:
+
+- Não existe senha padrão. Se faltar uma das variáveis, a área fica bloqueada, o log diz qual falta e o site do cliente continua funcionando.
+- O login vale por 8 horas sem uso. Com a Agenda aberta, ele não acaba. Reiniciar a API pede o login de novo.
+- Depois de 10 erros em 15 minutos no mesmo endereço de rede, é preciso esperar.
+- O cookie da sessão é `HttpOnly` e `SameSite=Lax`, e passa a `Secure` quando o acesso é por HTTPS.
+- Na internet, use sempre HTTPS. Se ele ficar em um proxy na frente da API, defina também `SERVER_FORWARD_HEADERS_STRATEGY=native`, para a API reconhecer o HTTPS e o endereço de cada visitante.
+- **Nunca** coloque a senha no código ou no Git.
 
 ## 🏪 Dados da barbearia
 
@@ -164,7 +211,7 @@ Para ligar, crie as variáveis de ambiente do canal escolhido e reinicie a API:
 | `AVISO_TELEGRAM_TOKEN` | O token que o [BotFather](https://t.me/BotFather) mostra ao criar o bot |
 | `AVISO_TELEGRAM_CHAT` | O ID da conversa que recebe os avisos |
 
-No Windows, procure por **Editar as variáveis de ambiente para sua conta** no menu Iniciar. Depois de criar, feche e abra de novo o terminal ou o editor.
+No Windows, o passo a passo é o mesmo do [Login](#-login).
 
 - O aviso sai depois que o agendamento é salvo. Se ele falhar, o agendamento continua valendo.
 - Se faltar alguma variável, a API funciona normalmente e o log diz qual falta, sem mostrar os valores.
@@ -177,7 +224,7 @@ No Windows, procure por **Editar as variáveis de ambiente para sua conta** no m
 ./mvnw test
 ```
 
-Os testes de integração criam um PostgreSQL descartável no Docker. Com o Docker fechado, eles são ignorados. Nenhum teste envia mensagens de verdade.
+Cada rota é testada com e sem login. Os testes de integração criam um PostgreSQL descartável no Docker. Com o Docker fechado, eles são ignorados. Nenhum teste envia mensagens de verdade.
 
 ## 🗺️ Próximos passos
 
@@ -189,4 +236,4 @@ Os testes de integração criam um PostgreSQL descartável no Docker. Com o Dock
 - [x] Agenda com todos os barbeiros e avisos de novos agendamentos
 - [x] Serviços adicionais, dias com vaga e dados da barbearia
 - [x] Consulta e cancelamento pelo próprio cliente
-- [ ] Login
+- [x] Login da área da barbearia

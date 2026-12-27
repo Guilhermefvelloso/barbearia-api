@@ -32,6 +32,7 @@ public class AgendamentoService {
 
     private static final int INTERVALO_MINUTOS = 15;
     private static final int MAXIMO_DE_DIAS = 31;
+    private static final int DIAS_DOS_PROXIMOS = 30;
     private static final Limit RECENTES = Limit.of(50);
 
     private final AgendamentoRepository repository;
@@ -61,6 +62,13 @@ public class AgendamentoService {
         exigirPeriodoValido(de, ate);
         return AgendaResponse.de(
                 repository.buscarAgenda(barbeiroId, de.atStartOfDay(), ate.plusDays(1).atStartOfDay()));
+    }
+
+    /** Quantos ainda vão começar, contando hoje como o primeiro dos 30 dias, e qual é o primeiro deles. */
+    public ProximosResponse mostrarProximos(Long barbeiroId) {
+        LocalDateTime agora = agora();
+        return ProximosResponse.de(repository.buscarAgenda(barbeiroId, agora,
+                agora.toLocalDate().plusDays(DIAS_DOS_PROXIMOS).atStartOfDay()));
     }
 
     /** Os últimos que entraram, para qualquer dia. Traz também os cancelados, que a Agenda não anuncia. */

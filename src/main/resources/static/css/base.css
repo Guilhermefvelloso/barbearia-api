@@ -69,6 +69,9 @@ h1:focus, h2:focus { outline: none; }
 }
 .pular:focus { transform: none; }
 
+/* Agenda, Cadastros e Sair são só de quem entrou na área da barbearia */
+html:not(.entrou) .so-area, .entrou .so-visita { display: none; }
+
 .so-leitor {
   position: absolute;
   width: 1px;
@@ -146,11 +149,14 @@ h1:focus, h2:focus { outline: none; }
 .topo .marca span { overflow: hidden; margin-top: -.3em; padding-top: .3em; text-overflow: ellipsis; white-space: nowrap; }
 
 .menu { flex: none; display: flex; align-items: center; gap: clamp(.9rem, 2.4vw, 2.2rem); }
-.menu a:not(.botao) {
+.menu :is(a, button):not(.botao) {
   padding: .6rem 0;
+  border: 0;
+  background: none;
   color: var(--camisa);
   text-decoration: none;
   box-shadow: inset 0 -1px 0 transparent;
+  cursor: pointer;
   transition: box-shadow .2s;
 }
 .menu a:not(.botao)[aria-current] { box-shadow: inset 0 -2px 0 var(--latao); }
@@ -299,7 +305,9 @@ h1:focus, h2:focus { outline: none; }
 /* Carregando, vazio e erro */
 .estado { display: grid; justify-items: start; gap: 1rem; padding: 1.6rem 0; color: var(--camisa-suave); }
 .estado p { max-width: 34rem; }
-.estado-erro { padding: 1.3rem 1.4rem; background: rgb(138 42 32 / .22); box-shadow: inset 3px 0 0 var(--bordo-claro); color: var(--camisa); }
+.estado-erro, .estado-aviso { padding: 1.3rem 1.4rem; color: var(--camisa); }
+.estado-erro { background: rgb(138 42 32 / .22); box-shadow: inset 3px 0 0 var(--bordo-claro); }
+.estado-aviso { width: fit-content; margin-bottom: 1.4rem; background: var(--laca); box-shadow: inset 3px 0 0 var(--latao); }
 .estado-vazio { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1rem clamp(1.1rem, 3vw, 2.2rem); padding: 1.2rem 0; }
 .estado-texto { display: grid; justify-items: start; gap: 1rem; }
 /* O desenho da lista vazia chega cortado ao meio e se encaixa, como os títulos */
@@ -359,8 +367,12 @@ h1:focus, h2:focus { outline: none; }
   .botao-contorno:hover { box-shadow: inset 0 0 0 1px var(--latao); }
   .botao-perigo:hover { background: #a33528; }
   .botao-texto:hover, .rodape a:hover { color: var(--camisa); }
-  .menu a:not(.botao):not([aria-current]):hover { box-shadow: inset 0 -2px 0 var(--risco); }
+  .menu :is(a, button):not(.botao, [aria-current]):hover { box-shadow: inset 0 -2px 0 var(--risco); }
   .campo input:not(:focus):not([aria-invalid="true"]):hover { border-color: rgb(201 164 92 / .7); }
+}
+
+@media not all and (max-width: 44rem) {
+  .so-estreito { display: none; }
 }
 
 @media (max-width: 44rem) {

@@ -13,11 +13,29 @@ spring:
 
 server:
   port: ${PORT:8080}
+  servlet:
+    session:
+      # Tempo sem uso até pedir o login de novo. Com a Agenda aberta, a sessão continua.
+      timeout: 8h
+      cookie:
+        # O Secure entra sozinho quando o pedido chega por HTTPS
+        http-only: true
+        same-site: lax
+
+springdoc:
+  swagger-ui:
+    # Manda o token contra CSRF, para testar pelo Swagger os endpoints que gravam
+    csrf:
+      enabled: true
 
 barbearia:
+  # O login da área da barbearia. Fica só nas variáveis de ambiente, nunca neste arquivo.
+  admin:
+    usuario: ${ADMIN_USUARIO:}
+    senha: ${ADMIN_SENHA:}
   # Aparecem no site. Escreva entre as aspas, e deixe vazio o que não quiser mostrar.
   dados:
-    nome: ""
+    nome: "Barbearia Quinze"
     whatsapp: "" # com DDD, como (21) 99999-1234
     endereco: ""
     instagram: "" # como @barbearia

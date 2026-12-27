@@ -4,24 +4,30 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 
+import br.com.barbearia.ComoAdministrador;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 
-@WebMvcTest(controllers = DadosController.class, properties = {
-        "barbearia.dados.nome= Barbearia do Zé ",
-        "barbearia.dados.whatsapp=+55 (21) 99999-1234",
-        "barbearia.dados.endereco=",
-        "barbearia.dados.instagram=@barbeariadoze"})
-@Import(DadosConfig.class)
+/** Só com as peças desta rota. Sem o login por perto, o Spring criaria um usuário com senha sorteada. */
+@WebMvcTest(controllers = DadosController.class, excludeAutoConfiguration = UserDetailsServiceAutoConfiguration.class,
+        properties = {
+                "barbearia.dados.nome= Barbearia do Zé ",
+                "barbearia.dados.whatsapp=+55 (21) 99999-1234",
+                "barbearia.dados.endereco=",
+                "barbearia.dados.instagram=@barbeariadoze"})
+@Import({DadosConfig.class, ComoAdministrador.class})
 @ExtendWith(OutputCaptureExtension.class)
 class DadosDaBarbeariaTest {
 
@@ -33,6 +39,15 @@ class DadosDaBarbeariaTest {
         mvc.perform(get("/barbearia")).andExpect(content().json("""
                 {"nome": "Barbearia do Zé", "whatsapp": "21999991234", "instagram": "barbeariadoze"}""",
                 JsonCompareMode.STRICT));
+    }
+
+    /** Lê o arquivo direto, para uma variável de ambiente deste computador não mudar o resultado. */
+    @Test
+    void oNomeDaBarbeariaEstaNaConfiguracao() throws Exception {
+        var configuracao = new YamlPropertySourceLoader()
+                .load("application", new ClassPathResource("application.yml")).getFirst();
+
+        assertThat(configuracao.getProperty("barbearia.dados.nome")).hasToString("Barbearia Quinze");
     }
 
     @ParameterizedTest

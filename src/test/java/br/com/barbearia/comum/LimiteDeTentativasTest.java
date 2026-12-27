@@ -1,8 +1,8 @@
-package br.com.barbearia.agendamento;
+package br.com.barbearia.comum;
 
-import static br.com.barbearia.agendamento.LimiteDeTentativas.JANELA;
-import static br.com.barbearia.agendamento.LimiteDeTentativas.MAXIMO_DE_ENDERECOS;
-import static br.com.barbearia.agendamento.LimiteDeTentativas.MAXIMO_DE_ERROS;
+import static br.com.barbearia.comum.LimiteDeTentativas.JANELA;
+import static br.com.barbearia.comum.LimiteDeTentativas.MAXIMO_DE_ERROS;
+import static br.com.barbearia.comum.LimiteDeTentativas.MAXIMO_DE_REDES;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -13,9 +13,6 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 
-import br.com.barbearia.comum.ConflitoException;
-import br.com.barbearia.comum.MuitasTentativasException;
-import br.com.barbearia.comum.RecursoNaoEncontradoException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -26,7 +23,7 @@ class LimiteDeTentativasTest {
     private static final String OUTRA_CASA = "203.0.113.2";
 
     private final Clock relogio = mock(Clock.class);
-    private final LimiteDeTentativas limite = new LimiteDeTentativas(relogio);
+    private final LimiteDeTentativas limite = new LimiteDeTentativas(relogio, RecursoNaoEncontradoException.class);
 
     @BeforeEach
     void comecar() {
@@ -82,9 +79,20 @@ class LimiteDeTentativasTest {
     }
 
     @Test
+    void noIpv6ContaARedeInteira() {
+        for (int i = 0; i < MAXIMO_DE_ERROS; i++) {
+            errar("2001:db8:1:2:0:0:0:" + i, 1);
+        }
+
+        assertThatThrownBy(() -> acertar("2001:db8:1:2::ffff")).isInstanceOf(MuitasTentativasException.class);
+        assertThatCode(() -> acertar("2001:db8:1:3::1")).doesNotThrowAnyException();
+        assertThatCode(() -> acertar("::isto:não:é:um:endereço")).doesNotThrowAnyException();
+    }
+
+    @Test
     void aMemoriaNaoCresceSemFim() {
         errar(CASA, MAXIMO_DE_ERROS);
-        for (int i = 0; i < MAXIMO_DE_ENDERECOS; i++) {
+        for (int i = 0; i < MAXIMO_DE_REDES; i++) {
             errar("endereco-" + i, 1);
         }
 

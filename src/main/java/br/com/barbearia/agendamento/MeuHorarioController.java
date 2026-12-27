@@ -1,5 +1,9 @@
 package br.com.barbearia.agendamento;
 
+import java.time.Clock;
+
+import br.com.barbearia.comum.LimiteDeTentativas;
+import br.com.barbearia.comum.RecursoNaoEncontradoException;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -17,9 +21,9 @@ public class MeuHorarioController {
     private final AgendamentoService service;
     private final LimiteDeTentativas limite;
 
-    public MeuHorarioController(AgendamentoService service, LimiteDeTentativas limite) {
+    public MeuHorarioController(AgendamentoService service, Clock relogio) {
         this.service = service;
-        this.limite = limite;
+        this.limite = new LimiteDeTentativas(relogio, RecursoNaoEncontradoException.class);
     }
 
     @PostMapping

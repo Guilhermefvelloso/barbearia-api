@@ -31,6 +31,7 @@
   <script src="/js/gsap/gsap.min.js" defer></script>
   <script src="/js/gsap/ScrollTrigger.min.js" defer></script>
   <script src="/js/gsap/SplitText.min.js" defer></script>
+  <script src="/js/area.js" type="module"></script>
   <script src="/js/inicio.js" type="module"></script>
   <script src="/js/barbearia.js" type="module"></script>
 </head>
@@ -39,9 +40,10 @@
   <header class="topo">
     <a class="marca" href="/" aria-label="Barbearia, página inicial"><img src="/img/marca.svg" alt="" width="32" height="32"><span>Barbearia</span></a>
     <nav class="menu" aria-label="Principal">
-      <a href="/agenda.html">Agenda</a>
-      <a href="/cadastros.html">Cadastros</a>
-      <a class="so-largo" href="/meu-horario.html">Meu horário</a>
+      <a class="so-area" href="/agenda.html">Agenda</a>
+      <a class="so-area" href="/cadastros.html">Cadastros</a>
+      <a class="so-visita" href="/meu-horario.html">Meu horário</a>
+      <button class="so-area so-largo" type="button" data-sair>Sair</button>
       <a class="botao" href="/agendar.html">Agendar<span class="so-largo"> horário</span></a>
     </nav>
   </header>
@@ -97,8 +99,9 @@
         <li><a href="/">Início</a></li>
         <li><a href="/agendar.html">Agendar horário</a></li>
         <li><a href="/meu-horario.html">Meu horário</a></li>
-        <li><a href="/agenda.html">Agenda</a></li>
-        <li><a href="/cadastros.html">Cadastros</a></li>
+        <li class="so-area"><a href="/agenda.html">Agenda</a></li>
+        <li class="so-area"><a href="/cadastros.html">Cadastros</a></li>
+        <li class="so-visita"><a href="/agenda.html">Área da barbearia</a></li>
       </ul>
     </nav>
   </footer>

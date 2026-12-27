@@ -3,7 +3,7 @@ import { icone, mexer } from './desenhos.js';
 import { detalhes, levarCodigo } from './horario.js';
 import {
   aoVoltar, avisar, botao, carregar, conferirNome, conferirTelefone, criar, dataExiste, dataPorExtenso, duracao, hoje, hora,
-  link, listaVazia, mascararTelefone, mostrarConteudo, mostrarErros, mostrarEstado, ocupar, preco, somarDias,
+  link, linkDaArea, listaVazia, mascararTelefone, mostrarConteudo, mostrarErros, mostrarEstado, ocupar, preco, somarDias,
 } from './interface.js';
 import { comMovimento, cortar, encaixar, trocarPainel } from './movimento.js';
 
@@ -236,7 +236,7 @@ function mostrarFicha() {
 
 // ---------- Serviço e barbeiro ----------
 
-const irParaCadastros = () => link('Ir para Cadastros', '/cadastros.html');
+const irParaCadastros = () => linkDaArea('Ir para Cadastros', '/cadastros.html');
 
 const maiorPalavra = (nome) => Math.max(...nome.split(/\s+/).map((palavra) => palavra.length));
 

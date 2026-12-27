@@ -11,6 +11,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.LockedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -41,6 +46,36 @@ public class TratadorDeErros extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getEspera().toSeconds()))
                 .body(ProblemDetail.forStatusAndDetail(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage()));
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    ProblemDetail semLogin(AuthenticationException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Entre na área da barbearia para continuar.");
+    }
+
+    /** A mensagem é a mesma para usuário ou senha: não revela qual dos dois está errado. */
+    @ExceptionHandler(BadCredentialsException.class)
+    ProblemDetail loginErrado(BadCredentialsException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "Usuário ou senha incorretos.");
+    }
+
+    /** Erros demais no login. O tempo de espera vem na causa. */
+    @ExceptionHandler(LockedException.class)
+    ResponseEntity<ProblemDetail> loginTravado(LockedException ex) {
+        return muitasTentativas((MuitasTentativasException) ex.getCause());
+    }
+
+    @ExceptionHandler(DisabledException.class)
+    ProblemDetail loginSemConfiguracao(DisabledException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                "A área está bloqueada porque o usuário e a senha ainda não foram definidos. O log da API diz o que falta.");
+    }
+
+    /** O pedido veio sem o token contra CSRF, ou com um antigo. Esta resposta já traz um novo. */
+    @ExceptionHandler(AccessDeniedException.class)
+    ProblemDetail semToken(AccessDeniedException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN,
+                "O pedido foi recusado por segurança. Tente de novo.");
     }
 
     /**

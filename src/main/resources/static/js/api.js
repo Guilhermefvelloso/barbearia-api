@@ -1,4 +1,7 @@
 // Conversa com a API e devolve erros prontos para mostrar na tela.
+import { mudarDePagina } from './interface.js';
+
+const ENTRAR = '/entrar';
 
 class ErroDaApi extends Error {
   constructor(mensagem, status, campos = {}) {
@@ -8,13 +11,21 @@ class ErroDaApi extends Error {
   }
 }
 
+/** O servidor só aceita gravar com este token, que outro site não consegue ler. É a proteção contra CSRF. */
+const token = () => document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1] ?? '';
+
 async function pedir(metodo, caminho, dados) {
+  // O login vai como formulário. O resto vai em JSON.
+  const json = dados && !(dados instanceof URLSearchParams);
   let resposta;
   try {
     resposta = await fetch(caminho, {
       method: metodo,
-      headers: dados ? { 'Content-Type': 'application/json' } : {},
-      body: dados ? JSON.stringify(dados) : undefined,
+      headers: {
+        ...(json && { 'Content-Type': 'application/json' }),
+        ...(metodo !== 'GET' && { 'X-XSRF-TOKEN': token() }),
+      },
+      body: json ? JSON.stringify(dados) : dados,
       signal: AbortSignal.timeout(15000),
     });
   } catch {
@@ -25,12 +36,16 @@ async function pedir(metodo, caminho, dados) {
   if (resposta.ok) {
     return corpo;
   }
+  if (resposta.status === 401 && caminho !== ENTRAR) {
+    // A sessão acabou. A página para aqui, sem mostrar erros, e o login explica e traz de volta.
+    return mudarDePagina(`/entrar.html?${new URLSearchParams({ voltar: location.pathname + location.search, sessao: 'acabou' })}`);
+  }
   throw new ErroDaApi(explicar(resposta.status, corpo), resposta.status, corpo?.campos);
 }
 
 /** As regras da barbearia já vêm explicadas em português. O resto é erro técnico. */
 function explicar(status, corpo) {
-  if ([404, 409, 422, 429].includes(status) && corpo?.detail) {
+  if ([401, 403, 404, 409, 422, 429, 503].includes(status) && corpo?.detail) {
     return corpo.detail;
   }
   if (status === 400) {
@@ -47,6 +62,10 @@ const idsDos = ([principal, ...adicionais]) => ({
 
 export const api = {
   barbearia: () => pedir('GET', '/barbearia'),
+
+  sessao: () => pedir('GET', '/sessao'),
+  entrar: (dados) => pedir('POST', ENTRAR, new URLSearchParams(dados)),
+  sair: () => pedir('POST', '/sair'),
 
   servicos: () => pedir('GET', '/servicos'),
   servicosDesativados: () => pedir('GET', '/servicos?ativo=false'),
@@ -71,6 +90,7 @@ export const api = {
   cancelarMeuHorario: (dados) => pedir('POST', '/meu-horario/cancelar', dados),
   agenda: (de, ate, barbeiroId) =>
     pedir('GET', `/agendamentos/agenda?${new URLSearchParams({ de, ate, ...(barbeiroId && { barbeiroId }) })}`),
+  proximos: (barbeiroId) => pedir('GET', `/agendamentos/proximos${barbeiroId ? `?barbeiroId=${barbeiroId}` : ''}`),
   recentes: () => pedir('GET', '/agendamentos/recentes'),
   cancelar: (id) => pedir('PATCH', `/agendamentos/${id}/cancelar`),
 };
