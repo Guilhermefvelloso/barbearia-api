@@ -6,6 +6,7 @@ import {
   link, listaVazia, mostrarConteudo, pente, preco, retirar, somarDias, telefone,
 } from './interface.js';
 import { atualizarLinhas, comMovimento, fechar, substituir } from './movimento.js';
+import { usaODente } from './regras.js';
 import { aoMudarSom, somBloqueado, somLigado, tocar, trocarSom } from './som.js';
 
 const INTERVALO = 10000;
@@ -271,7 +272,7 @@ function penteDoDia(agendados) {
   return pente({
     inicio: Math.min(...mostrados.map((barbeiro) => emMinutos(barbeiro.inicioExpediente)), ...ocupados.map(([inicio]) => inicio)),
     fim: Math.max(...mostrados.map((barbeiro) => emMinutos(barbeiro.fimExpediente)), ...ocupados.map(([, fim]) => fim)),
-    ativo: (minuto) => ocupados.some(([inicio, fim]) => minuto >= inicio && minuto < fim),
+    ativo: (minuto) => ocupados.some(([inicio, fim]) => usaODente(minuto, inicio, fim)),
     descricao: `Horários com atendimento: ${agendados.map(({ inicio, fim }) => `${hora(inicio)} às ${hora(fim)}`).join(', ')}`,
   });
 }
@@ -279,8 +280,7 @@ function penteDoDia(agendados) {
 /** Com o mouse ou o foco na linha, os dentes daquele horário se destacam no pente. */
 function realcar({ inicio, fim }, ligar) {
   lista.querySelectorAll('.pente-dentes i').forEach((dente) => {
-    const minuto = Number(dente.dataset.minuto);
-    dente.classList.toggle('realce', ligar && minuto >= emMinutos(hora(inicio)) && minuto < emMinutos(hora(fim)));
+    dente.classList.toggle('realce', ligar && usaODente(Number(dente.dataset.minuto), emMinutos(hora(inicio)), emMinutos(hora(fim))));
   });
 }
 

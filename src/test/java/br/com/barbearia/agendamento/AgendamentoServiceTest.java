@@ -53,8 +53,6 @@ class AgendamentoServiceTest {
 
     private static final LocalDate HOJE = LocalDate.of(2027, 1, 14);
     private static final LocalDateTime AMANHA_AS_10 = LocalDateTime.of(2027, 1, 15, 10, 0);
-    private static final Clock RELOGIO =
-            Clock.fixed(Instant.parse("2027-01-14T13:05:00Z"), ZoneId.of("America/Sao_Paulo"));
 
     private final AgendamentoRepository repository = mock(AgendamentoRepository.class);
     private final ClienteService clienteService = mock(ClienteService.class);
@@ -62,9 +60,7 @@ class AgendamentoServiceTest {
     private final ServicoService servicoService = mock(ServicoService.class);
     private final DataFechadaService dataFechadaService = mock(DataFechadaService.class);
     private final ApplicationEventPublisher eventos = mock(ApplicationEventPublisher.class);
-    private final AgendamentoService service =
-            new AgendamentoService(repository, clienteService, barbeiroService, servicoService, dataFechadaService,
-                    RELOGIO, eventos);
+    private AgendamentoService service;
     private final Servico corte = new Servico("Corte", 30, new BigDecimal("45.00"), Desenho.CORTE);
     private final Servico barba = new Servico("Barba", 20, new BigDecimal("30.00"), Desenho.BARBA);
     private final Servico luzes = new Servico("Luzes", 90, new BigDecimal("150.00"), Desenho.LUZES);
@@ -73,6 +69,7 @@ class AgendamentoServiceTest {
 
     @BeforeEach
     void prepararCadastros() {
+        usarRelogio("2027-01-14T13:05:00Z");
         when(clienteService.encontrar(1L)).thenReturn(new Cliente("João", "21999991234"));
         when(servicoService.encontrar(1L)).thenReturn(corte);
         when(servicoService.encontrar(2L)).thenReturn(barba);
@@ -91,11 +88,19 @@ class AgendamentoServiceTest {
 
     @Test
     void aceitaOMinutoAtualNoFusoDeSaoPaulo() {
-        assertThat(agendar("2027-01-14T10:05").fim()).isEqualTo("2027-01-14T10:35");
+        usarRelogio("2027-01-14T13:00:00Z");
+
+        assertThat(agendar("2027-01-14T10:00").fim()).isEqualTo("2027-01-14T10:30");
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"2027-01-15T08:45", "2027-01-15T11:45", "2027-01-15T12:00"})
+    @ValueSource(strings = {"2027-01-15T09:15", "2027-01-15T09:45", "2027-01-15T10:01", "2027-01-15T10:29"})
+    void recusaOQueNaoComecaNaHoraCheiaNemNaMeiaHora(String inicio) {
+        assertRecusado(inicio, "Os horários começam na hora cheia ou na meia hora, como 09:00 e 09:30. Escolha outro.");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"2027-01-15T08:30", "2027-01-15T12:00"})
     void recusaForaDoExpediente(String inicio) {
         assertRecusado(inicio, "O atendimento precisa caber no expediente do barbeiro, das 09:00 às 12:00.");
     }
@@ -110,12 +115,39 @@ class AgendamentoServiceTest {
     void recusaAtendimentoQuePassaDaMeiaNoite() {
         usarExpediente("09:00", "23:59");
 
-        assertRecusado("2027-01-15T23:45", "O atendimento precisa caber no expediente do barbeiro, das 09:00 às 23:59.");
+        assertRecusado("2027-01-15T23:30", "O atendimento precisa caber no expediente do barbeiro, das 09:00 às 23:59.");
     }
 
     @Test
     void horariosLivresDeHojeComecamDepoisDeAgora() {
-        assertThat(horariosLivres(HOJE)).containsExactly("10:15", "10:30", "10:45", "11:00", "11:15", "11:30");
+        assertThat(horariosLivres(HOJE)).containsExactly("10:30", "11:00", "11:30");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "09:15, 09:30",
+            "09:30, 09:30",
+            "09:45, 10:00",
+            "09:01, 09:30"})
+    void quemEntraForaDaMeiaHoraComecaAAtenderNaSeguinte(String entrada, String primeiro) {
+        usarExpediente(entrada, "11:00");
+
+        assertThat(horariosLivres(HOJE.plusDays(1))).startsWith(primeiro).endsWith("10:30")
+                .allSatisfy(horario -> assertThat(horario).matches("\\d\\d:[03]0"));
+    }
+
+    /** Marcados antes da regra. O das 09:15 ocupa parte das 09:00 e das 09:30, e o das 10:45, das 10:30 e das 11:00. */
+    @Test
+    void osAntigosForaDaMeiaHoraContinuamOcupandoOTempoDeles() {
+        LocalDate amanha = HOJE.plusDays(1);
+        List<Agendamento> agenda = List.of(ocupar(amanha, "09:15", 30), ocupar(amanha, "10:45", 20));
+        when(repository.buscarAtivos(eq(1L), any(), any())).thenReturn(agenda);
+
+        assertThat(horariosLivres(amanha)).containsExactly("10:00", "11:30");
+        for (String ocupado : List.of("09:00", "09:30", "10:30", "11:00")) {
+            assertThatThrownBy(() -> agendar(amanha + "T" + ocupado)).isInstanceOf(ConflitoException.class);
+        }
+        assertThat(agendar(amanha + "T10:00").fim()).isEqualTo(amanha + "T10:30");
     }
 
     @Test
@@ -128,7 +160,7 @@ class AgendamentoServiceTest {
         usarExpediente("00:00", "23:59");
         usarDuracao(5);
 
-        assertThat(horariosLivres(HOJE.plusDays(1))).hasSize(96).startsWith("00:00").endsWith("23:45");
+        assertThat(horariosLivres(HOJE.plusDays(1))).hasSize(48).startsWith("00:00").endsWith("23:30");
     }
 
     /** Amanhã, 15/01/2027, é sexta. */
@@ -258,9 +290,9 @@ class AgendamentoServiceTest {
     @Test
     void oTempoDosAdicionaisPrecisaCaberNoExpediente() {
         assertThat(agendar("2027-01-15T11:30").fim()).isEqualTo("2027-01-15T12:00");
-        assertThat(horariosLivres(HOJE, 2L)).containsExactly("10:15", "10:30", "10:45", "11:00");
+        assertThat(horariosLivres(HOJE, 2L)).containsExactly("10:30", "11:00");
         assertThatThrownBy(() -> service.agendar(
-                new AgendamentoRequest(1L, 1L, 1L, Set.of(2L), LocalDateTime.parse("2027-01-15T11:15"))))
+                new AgendamentoRequest(1L, 1L, 1L, Set.of(2L), LocalDateTime.parse("2027-01-15T11:30"))))
                 .isInstanceOf(RegraNegocioException.class)
                 .hasMessage("O atendimento precisa caber no expediente do barbeiro, das 09:00 às 12:00.");
     }
@@ -289,15 +321,13 @@ class AgendamentoServiceTest {
     @Test
     void anunciaOQueFoiMarcadoECancelado() {
         agendar("2027-01-15T10:00");
-        verify(eventos).publishEvent(
-                new Aviso(TipoAviso.AGENDADO, "Corte", "Carlos", LocalDateTime.parse("2027-01-15T10:00")));
+        verify(eventos).publishEvent(aviso(TipoAviso.AGENDADO, List.of(), "2027-01-15T10:00"));
 
         Agendamento salvo = salvo("2027-01-15T11:00", corte, barba);
         when(repository.findById(7L)).thenReturn(Optional.of(salvo));
         service.cancelar(7L);
         assertThatThrownBy(() -> service.cancelar(7L)).isInstanceOf(ConflitoException.class);
-        verify(eventos).publishEvent(
-                new Aviso(TipoAviso.CANCELADO, "Corte + Barba", "Carlos", LocalDateTime.parse("2027-01-15T11:00")));
+        verify(eventos).publishEvent(aviso(TipoAviso.CANCELADO, List.of("Barba"), "2027-01-15T11:00"));
         verifyNoMoreInteractions(eventos);
     }
 
@@ -320,8 +350,7 @@ class AgendamentoServiceTest {
         assertThat(service.verPeloCodigo(dados).podeCancelar()).isTrue();
         assertThat(service.cancelarPeloCodigo(dados)).returns(StatusAgendamento.CANCELADO, MeuHorarioResponse::status)
                 .returns(false, MeuHorarioResponse::podeCancelar);
-        verify(eventos).publishEvent(
-                new Aviso(TipoAviso.CANCELADO, "Corte", "Carlos", LocalDateTime.parse("2027-01-14T10:05")));
+        verify(eventos).publishEvent(aviso(TipoAviso.CANCELADO, List.of(), "2027-01-14T10:05"));
     }
 
     @ParameterizedTest
@@ -333,6 +362,10 @@ class AgendamentoServiceTest {
                 .isInstanceOf(RegraNegocioException.class).hasMessage(mensagem);
         assertThatThrownBy(() -> diasLivres(de, ate))
                 .isInstanceOf(RegraNegocioException.class).hasMessage(mensagem);
+    }
+
+    private static Aviso aviso(TipoAviso tipo, List<String> adicionais, String inicio) {
+        return new Aviso(tipo, "João", "21999991234", "Corte", adicionais, "Carlos", LocalDateTime.parse(inicio));
     }
 
     private AgendamentoResponse agendar(String inicio) {
@@ -372,8 +405,13 @@ class AgendamentoServiceTest {
     }
 
     private Agendamento salvo(String inicio, Servico... servicos) {
-        return new Agendamento(clienteService.encontrar(1L), barbeiroService.encontrar(1L), List.of(servicos),
+        return new Agendamento(clienteService.encontrar(1L), null, barbeiroService.encontrar(1L), List.of(servicos),
                 LocalDateTime.parse(inicio), "ABCDE-FGHJK");
+    }
+
+    private void usarRelogio(String agora) {
+        service = new AgendamentoService(repository, clienteService, barbeiroService, servicoService, dataFechadaService,
+                Clock.fixed(Instant.parse(agora), ZoneId.of("America/Sao_Paulo")), eventos);
     }
 
     private void usarExpediente(String inicio, String fim) {

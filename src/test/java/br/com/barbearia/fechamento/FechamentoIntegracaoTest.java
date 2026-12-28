@@ -107,7 +107,7 @@ class FechamentoIntegracaoTest {
     @Test
     void oDiaDeFolgaDaSemanaNaoApareceLivreENaoAceitaAgendamento() throws Exception {
         horariosLivres(CARLOS, DOMINGO).andExpect(status().isOk()).andExpect(jsonPath("$", empty()));
-        horariosLivres(PEDRO, DOMINGO).andExpect(jsonPath("$.length()").value(7));
+        horariosLivres(PEDRO, DOMINGO).andExpect(jsonPath("$.length()").value(4));
         dias("dias-livres", CARLOS).andExpect(jsonPath("$", contains("2027-01-14", SEXTA, SABADO, "2027-01-18")));
         dias("dias-fechados", CARLOS).andExpect(jsonPath("$", contains(DOMINGO)));
         dias("dias-livres", PEDRO).andExpect(jsonPath("$", contains(SEXTA, DOMINGO)));
@@ -141,7 +141,7 @@ class FechamentoIntegracaoTest {
         mvc.perform(delete("/datas-fechadas/1")).andExpect(status().isNoContent());
 
         dias("dias-fechados", CARLOS).andExpect(jsonPath("$", contains(DOMINGO)));
-        horariosLivres(PEDRO, SEXTA).andExpect(jsonPath("$.length()").value(7));
+        horariosLivres(PEDRO, SEXTA).andExpect(jsonPath("$.length()").value(4));
         agendar(CARLOS, SEXTA).andExpect(status().isCreated());
         mvc.perform(delete("/datas-fechadas/1")).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("Data fechada 1 não encontrada."));

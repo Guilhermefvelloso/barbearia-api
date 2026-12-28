@@ -140,12 +140,19 @@
 @container (max-width: 17rem) {
   .placa-texto { --folga: 2.4rem; padding-inline: .8rem; padding-bottom: .65rem; }
   .placa .letreiro { font-size: clamp(1.6rem, min(calc((100cqi - 1.6rem) / (var(--letras) * .39)), 2.2rem), 2.2rem); }
-  .placa-dados { justify-content: space-between; margin-top: 0; font-size: .9375rem; }
+  .placa-dados { gap: 0 .5rem; margin-top: 0; font-size: .9375rem; }
   .placa-preco { font-size: 1.7rem; }
-  .placa-agendar { display: none; }
 }
-/* Muito estreita para o preço e a duração na mesma linha: um embaixo do outro em todas, para as vizinhas combinarem */
-@container (max-width: 13rem) { .placa-dados { flex-direction: column; } }
+/* Celular estreito: o preço e o "Agendar" encolhem para caber na mesma linha */
+@container (max-width: 10.5rem) {
+  .placa-dados { gap: 0 .35rem; font-size: .875rem; }
+  .placa-preco { font-size: 1.5rem; }
+}
+/* Quando nem assim cabe, um fica embaixo do outro em todas, para as vizinhas combinarem */
+@container (max-width: 9.5rem) {
+  .placa-dados { flex-direction: column; }
+  .placa-agendar { margin-left: 0; }
+}
 
 .barbeiros-topo { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .5rem 3rem; margin-bottom: 1.6rem; }
 .barbeiros-topo p { max-width: 24rem; padding-bottom: 1.2rem; color: var(--camisa-suave); }

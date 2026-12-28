@@ -25,17 +25,17 @@
 - **Clientes:** cadastro com telefone único, guardado só com números.
 - **Barbeiros:** cadastro com os dias da semana em que cada um trabalha, o expediente e os serviços que faz.
 - **Datas fechadas:** feriado ou folga, para a barbearia toda ou para um barbeiro. Nada é cancelado: quem já estava marcado aparece em um aviso.
-- **Serviços:** catálogo com duração em minutos, preço e uma foto para cada tipo de serviço.
+- **Serviços:** catálogo com preço, duração em minutos e uma foto para cada tipo de serviço. A duração reserva o tempo certo e, no site, só aparece na área da barbearia.
 - **Edição sem surpresa:** mudar dias, expediente, preço, duração ou serviços não altera o que já está agendado.
 - **Desativar e reativar:** barbeiros e serviços saem do site sem perder o registro e podem voltar depois.
 - **Agendamentos:** marcação sem horários sobrepostos e só com quem faz o serviço, com cancelamento.
-- **Serviços adicionais:** o cliente junta vários serviços no mesmo horário e vê o preço e o tempo totais. Só aparecem os barbeiros que fazem todos, e "Corte e barba" não vai junto com Corte nem com Barba.
+- **Serviços adicionais:** o cliente junta vários serviços no mesmo horário e vê o preço total. Só aparecem os barbeiros que fazem todos, e "Corte e barba" não vai junto com Corte nem com Barba.
 - **Meu horário:** com o código recebido ao agendar e o telefone, o cliente vê e cancela o próprio agendamento.
 - **Agenda:** todos os barbeiros juntos, por dia e em ordem de horário, com o total e o valor previsto. Se os dias escolhidos estiverem vazios, mostra quantos vêm nos próximos 30 dias e leva ao primeiro.
 - **Novidades na tela:** com a Agenda aberta, um agendamento novo aparece em até 10 segundos, com destaque, contador e som opcional.
-- **Aviso no celular:** WhatsApp ou Telegram ao agendar e ao cancelar, sem nome nem telefone do cliente.
+- **Aviso no celular:** WhatsApp ou Telegram ao agendar e ao cancelar, com o nome e o telefone do cliente e um link para conversar com ele.
 - **Cliente que volta:** quem já tem cadastro agenda de novo usando o mesmo telefone.
-- **Horários livres:** opções de 15 em 15 minutos, dentro do expediente do barbeiro. Os dias com vaga ficam em destaque, e os lotados e os fechados têm aparências diferentes.
+- **Horários livres:** opções na hora cheia e na meia hora, dentro do expediente do barbeiro. Agendamentos antigos em outros minutos continuam valendo. Os dias com vaga ficam em destaque, e os lotados e os fechados têm aparências diferentes.
 - **Dados da barbearia:** nome, WhatsApp, endereço e Instagram em um só lugar. O site mostra só o que estiver preenchido.
 - **Erros claros:** a resposta mostra qual campo está errado e por quê.
 - **Várias instâncias:** o login e os limites de tentativas ficam no banco, então duas ou mais cópias da API trabalham juntas.
@@ -72,7 +72,7 @@ flowchart LR
 | `/` | Livre | Apresenta os serviços e os barbeiros |
 | `/agendar.html` | Livre | Agenda em etapas: serviço, adicionais, barbeiro, data, horário, contato e confirmação |
 | `/meu-horario.html` | Livre | Mostra e cancela o agendamento de quem informa o código e o telefone |
-| `/entrar.html` | Livre | Pede o usuário e a senha. O link **Área da barbearia** fica no rodapé |
+| `/entrar.html` | Livre | Pede o usuário e a senha. O link **Área da barbearia** fica no topo e no rodapé de todas as páginas |
 | `/agenda.html` | Com login | Abre nos próximos 7 dias, separados por dia. Também mostra hoje, amanhã ou uma data, filtra por barbeiro e cancela |
 | `/cadastros.html` | Com login | Adiciona, edita, desativa e reativa barbeiros e serviços, e marca as datas fechadas |
 | Endereço que não existe | Livre | Mostra a página 404, com links para o Início e para agendar |
@@ -114,7 +114,7 @@ Se um arquivo faltar ou não abrir, o site mostra o desenho do serviço no lugar
 | Método | Rota | O que faz |
 |---|---|---|
 | `GET` | `/barbeiros` · `/servicos` | Lista os ativos |
-| `GET` | `/barbeiros/{id}/horarios-livres?data=2027-01-15&servicoId=1` | Mostra os horários livres, de 15 em 15 minutos |
+| `GET` | `/barbeiros/{id}/horarios-livres?data=2027-01-15&servicoId=1` | Mostra os horários livres, de 30 em 30 minutos |
 | `GET` | `/barbeiros/{id}/dias-livres?de=2027-01-15&ate=2027-01-28&servicoId=1` | Lista os dias que ainda têm horário livre, em até 31 dias |
 | `GET` | `/barbeiros/{id}/dias-fechados?de=2027-01-15&ate=2027-01-28` | Lista os dias em que o barbeiro não atende, sem o motivo |
 | `POST` | `/agendamentos/por-telefone` | Marca um horário com nome e telefone, sem precisar do ID do cliente |
@@ -155,7 +155,11 @@ Os serviços adicionais são opcionais. Para marcar, envie `"adicionalIds": [2, 
 
 Ao marcar, a resposta traz o `codigo` do cliente, usado em `/meu-horario`.
 
-Marcar em um dia fechado, ou juntar "Corte e barba" com Corte ou Barba, é recusado com status 422 e uma mensagem que diz o motivo.
+A API recusa, com status 422 e uma mensagem que diz o motivo:
+
+- um horário que não seja na hora cheia ou na meia hora, como 09:15;
+- um dia fechado;
+- "Corte e barba" junto com Corte ou com Barba.
 
 ## 🚀 Como rodar
 
@@ -173,7 +177,7 @@ docker compose up -d
 
 No Windows, use `.\mvnw spring-boot:run`.
 
-Depois, abra o site em **http://localhost:8080**. Na primeira vez, clique em **Área da barbearia**, no rodapé, e entre. Em **Cadastros**, adicione primeiro os serviços e depois os barbeiros, marcando o que cada um faz e os dias em que trabalha.
+Depois, abra o site em **http://localhost:8080**. Na primeira vez, clique em **Área da barbearia**, no topo da página, e entre. No celular, é o desenho de uma pessoa. Em **Cadastros**, adicione primeiro os serviços e depois os barbeiros, marcando o que cada um faz e os dias em que trabalha.
 
 A documentação da API fica em **http://localhost:8080/swagger-ui.html** e também pede o login.
 
@@ -231,14 +235,23 @@ barbearia:
 
 ## 🔔 Aviso no celular
 
-É opcional e vem desligado. A mensagem leva só o tipo do aviso, o serviço, o barbeiro, a data e a hora:
+É opcional e vem desligado. Ao agendar e ao cancelar, a barbearia recebe o que precisa para falar com o cliente:
 
 ```text
 Novo agendamento
+Cliente: Ana Lima
+Telefone: (21) 99999-1234
 Serviço: Corte
+Adicionais: Sobrancelha
 Barbeiro: Carlos
 Data: 15/01/2027 às 14:00
+Conversar: https://wa.me/5521999991234
 ```
+
+- Os adicionais só aparecem quando existem, e o link, quando o telefone é um celular.
+- O nome é o que a pessoa digitou naquele agendamento, mesmo que o telefone já tenha cadastro com outro nome. Quebras de linha, links e formatação são retirados, e um nome muito longo é cortado.
+- O código do cliente não vai no aviso. O nome, o telefone e a chave não vão para os logs.
+- O nome e o telefone passam pelo serviço do canal escolhido. No site, a etapa Contato avisa que os dados são enviados à barbearia.
 
 Para ligar, crie as variáveis de ambiente do canal escolhido e reinicie a API:
 
@@ -306,4 +319,5 @@ Cada rota é testada com e sem login. Os testes de integração criam um Postgre
 - [x] Login da área da barbearia
 - [x] Preparação para a Vercel, com o banco no Neon
 - [x] Dias de trabalho, datas fechadas, fotos dos serviços e tema claro
-- [ ] Publicação
+- [x] Publicação na Vercel
+- [x] Horários de 30 em 30 minutos e aviso com os dados do cliente

@@ -47,9 +47,17 @@ class AgendamentoTest {
 
     @Test
     void mostraOPrincipalPrimeiroEOsAdicionaisEmOrdemAlfabetica() {
-        assertThat(das14As1430.getNomesDosServicos()).isEqualTo("Corte");
-        assertThat(agendar("14:00", corte, sobrancelha, oleo, barba).getNomesDosServicos())
-                .isEqualTo("Corte + Barba + Óleo + Sobrancelha");
+        Agendamento comAdicionais = agendar("14:00", corte, sobrancelha, oleo, barba);
+
+        assertThat(das14As1430.getAdicionais()).isEmpty();
+        assertThat(comAdicionais.getServico()).isEqualTo(corte);
+        assertThat(comAdicionais.getAdicionais()).containsExactly(barba, oleo, sobrancelha);
+    }
+
+    @Test
+    void chamaPeloNomeDigitadoEQuemNaoTemPeloDoCadastro() {
+        assertThat(das14As1430.getNomeParaContato()).isEqualTo("João");
+        assertThat(agendar("Joãozinho", "14:00", corte).getNomeParaContato()).isEqualTo("Joãozinho");
     }
 
     @Test
@@ -95,7 +103,11 @@ class AgendamentoTest {
     }
 
     private Agendamento agendar(String hora, Servico... servicos) {
-        return new Agendamento(new Cliente("João", "21999991234"),
+        return agendar(null, hora, servicos);
+    }
+
+    private Agendamento agendar(String nomeDigitado, String hora, Servico... servicos) {
+        return new Agendamento(new Cliente("João", "21999991234"), nomeDigitado,
                 new Barbeiro("Carlos", LocalTime.of(9, 0), LocalTime.of(18, 0), EnumSet.allOf(DiaDaSemana.class),
                         Set.of(servicos)),
                 List.of(servicos), LocalDateTime.parse(DIA + hora), "ABCDE-FGHJK");

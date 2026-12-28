@@ -88,7 +88,7 @@ class MigracaoTest {
         migrarAte("latest");
 
         assertThat(agendamentos()).hasSize(2).isEqualTo(antes);
-        assertThat(contar("agendamentos WHERE codigo_resumo IS NOT NULL")).isZero();
+        assertThat(contar("agendamentos WHERE codigo_resumo IS NOT NULL OR nome_digitado IS NOT NULL")).isZero();
         assertThat(contar("agendamentos_adicionais")).isZero();
     }
 

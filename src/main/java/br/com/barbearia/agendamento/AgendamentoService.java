@@ -32,7 +32,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class AgendamentoService {
 
-    private static final int INTERVALO_MINUTOS = 15;
+    /** Os horários começam na hora cheia ou na meia hora. O site desenha o pente com o mesmo valor (regras.js). */
+    private static final int INTERVALO_MINUTOS = 30;
     private static final int MAXIMO_DE_DIAS = 31;
     /** A Vercel recusa respostas com mais de 4,5 MB. Mesmo com nomes longos e adicionais, estes cabem. */
     static final int MAXIMO_NA_AGENDA = 2500;
@@ -109,7 +110,7 @@ public class AgendamentoService {
         Cliente cliente = clienteService.encontrar(dados.clienteId());
         List<Servico> servicos = encontrarServicos(dados.servicoId(), dados.adicionalIds());
         String codigo = Codigo.sortear();
-        return AgendamentoResponse.de(marcar(cliente, dados.barbeiroId(), servicos, dados.inicio(), codigo), codigo);
+        return AgendamentoResponse.de(marcar(cliente, null, dados.barbeiroId(), servicos, dados.inicio(), codigo), codigo);
     }
 
     /** Se o horário for recusado, o cadastro do cliente novo é desfeito junto. */
@@ -119,7 +120,8 @@ public class AgendamentoService {
         List<Servico> servicos = encontrarServicos(dados.servicoId(), dados.adicionalIds());
         String codigo = Codigo.sortear();
         return AgendamentoConfirmadoResponse.de(
-                marcar(cliente, dados.barbeiroId(), servicos, dados.inicio(), codigo), codigo);
+                marcar(cliente, dados.cliente().nome().strip(), dados.barbeiroId(), servicos, dados.inicio(), codigo),
+                codigo);
     }
 
     @Transactional
@@ -188,24 +190,31 @@ public class AgendamentoService {
     private Stream<HorarioLivreResponse> horariosLivres(Barbeiro barbeiro, LocalDate dia, int minutos,
             List<Agendamento> agenda) {
         LocalDateTime agora = agora();
-        return Stream.iterate(dia.atTime(barbeiro.getInicioExpediente()),
-                        inicio -> inicio.plusMinutes(INTERVALO_MINUTOS))
+        LocalDateTime entrada = dia.atTime(barbeiro.getInicioExpediente());
+        int passou = entrada.getMinute() % INTERVALO_MINUTOS;
+        // Quem entra às 09:15 começa a atender às 09:30
+        LocalDateTime primeiro = passou == 0 ? entrada : entrada.plusMinutes(INTERVALO_MINUTOS - passou);
+        return Stream.iterate(primeiro, inicio -> inicio.plusMinutes(INTERVALO_MINUTOS))
                 .map(inicio -> new HorarioLivreResponse(inicio, inicio.plusMinutes(minutos)))
                 .takeWhile(horario -> cabeNoExpediente(barbeiro, dia, horario.inicio(), horario.fim()))
                 .filter(horario -> !horario.inicio().isBefore(agora))
                 .filter(horario -> estaLivre(agenda, horario.inicio(), horario.fim()));
     }
 
-    private Agendamento marcar(Cliente cliente, Long barbeiroId, List<Servico> servicos, LocalDateTime inicio,
-            String codigo) {
+    private Agendamento marcar(Cliente cliente, String nomeDigitado, Long barbeiroId, List<Servico> servicos,
+            LocalDateTime inicio, String codigo) {
         Barbeiro barbeiro = barbeiroService.encontrarParaAgendar(barbeiroId);
         exigirQueAtenda(barbeiro, servicos);
 
-        Agendamento novo = new Agendamento(cliente, barbeiro, servicos, inicio, codigo);
+        Agendamento novo = new Agendamento(cliente, nomeDigitado, barbeiro, servicos, inicio, codigo);
         LocalDate dia = inicio.toLocalDate();
 
         if (novo.comecouAntesDe(agora())) {
             throw new RegraNegocioException("Esse horário já passou.");
+        }
+        if (inicio.getMinute() % INTERVALO_MINUTOS != 0) {
+            throw new RegraNegocioException(
+                    "Os horários começam na hora cheia ou na meia hora, como 09:00 e 09:30. Escolha outro.");
         }
         if (!dataFechadaService.calendario(dia, dia).atende(barbeiro, dia)) {
             throw new RegraNegocioException(
@@ -231,7 +240,8 @@ public class AgendamentoService {
 
     /** O aviso só sai depois que a transação termina. Se ela for desfeita, ninguém é avisado. */
     private void avisar(TipoAviso tipo, Agendamento agendamento) {
-        eventos.publishEvent(new Aviso(tipo, agendamento.getNomesDosServicos(),
+        eventos.publishEvent(new Aviso(tipo, agendamento.getNomeParaContato(), agendamento.getCliente().getTelefone(),
+                agendamento.getServico().getNome(), agendamento.getAdicionais().stream().map(Servico::getNome).toList(),
                 agendamento.getBarbeiro().getNome(), agendamento.getInicio()));
     }
 

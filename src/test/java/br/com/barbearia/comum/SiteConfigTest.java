@@ -89,6 +89,34 @@ class SiteConfigTest {
         }
     }
 
+    /** O texto continua na página mesmo quando o celular só mostra o desenho, para os leitores de tela. */
+    @Test
+    void todasAsPaginasTemNoTopoAAreaDaBarbeariaParaQuemNaoEntrouESairParaQuemEntrou() throws Exception {
+        try (Stream<Path> arquivos = Files.walk(Path.of("src/main/resources"))) {
+            List<Path> paginas = arquivos.filter(arquivo -> arquivo.toString().endsWith(".html")).toList();
+
+            assertThat(paginas).hasSize(7).allSatisfy(pagina -> {
+                String html = Files.readString(pagina);
+                String topo = html.substring(html.indexOf("<header"), html.indexOf("</header>"));
+                assertThat(topo)
+                        .containsPattern("<a class=\"so-visita area\" href=\"/agenda.html\"[^>]*>(?s:.)*?"
+                                + "<svg [^>]*aria-hidden=\"true\">.*</svg>\\s*<span>Área da barbearia</span>\\s*</a>")
+                        .contains("<button class=\"so-area\" type=\"button\" data-sair>Sair</button>")
+                        .contains("<a class=\"botao\" href=\"/agendar.html\"");
+            });
+        }
+    }
+
+    /** O tempo de cada serviço é assunto da barbearia, em Cadastros e na Agenda. */
+    @Test
+    void asPaginasDoClienteNaoMostramDuracao() throws Exception {
+        for (String arquivo : List.of("index.html", "agendar.html", "meu-horario.html", "js/inicio.js", "js/agendar.js",
+                "js/horario.js", "js/meu-horario.js")) {
+            assertThat(Files.readString(Path.of("src/main/resources/static", arquivo))).as(arquivo)
+                    .doesNotContainIgnoringCase("duracao").doesNotContainPattern("\\d+ (min|h)\\b|minutos</");
+        }
+    }
+
     private void publicar(String arquivo, String conteudo, Instant data) throws Exception {
         Files.setLastModifiedTime(Files.writeString(site.resolve(arquivo), conteudo), FileTime.from(data));
     }

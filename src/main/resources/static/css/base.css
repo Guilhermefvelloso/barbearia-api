@@ -230,9 +230,13 @@ html:not(.entrou) .so-area, .entrou .so-visita { display: none; }
   transition: box-shadow .2s;
 }
 .menu a:not(.botao)[aria-current] { box-shadow: inset 0 -2px 0 var(--latao); }
+/* Sair é uma palavra curta: a área de toque passa um pouco dela */
+.menu [data-sair] { position: relative; }
+.menu [data-sair]::before { content: ""; position: absolute; inset: 0 -.5rem; }
 /* O sol leva ao tema claro, e a lua, ao escuro. A área de toque é maior que o desenho. */
 .menu button.tema { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-inline: -.6rem; padding: 0; }
-.tema svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.area svg { display: none; }
+:is(.tema, .area) svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 :root:not([data-tema="claro"]) .lua, [data-tema="claro"] .sol { display: none; }
 @media (scripting: none) { .menu button.tema { display: none; } }
 
@@ -348,7 +352,7 @@ html:not(.entrou) .so-area, .entrou .so-visita { display: none; }
 @keyframes tingir { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
 @keyframes subir { to { transform: translateY(-20px); } }
 
-/* Pente: cada dente vale 15 minutos */
+/* Pente: cada dente vale meia hora */
 .pente { display: block; }
 .pente-dentes {
   display: flex;
@@ -457,14 +461,12 @@ html:has(.dialogo[open]) { background: var(--fundo-velado); }
   .campo input:not(:focus):not([aria-invalid="true"]):hover { border-color: var(--latao); }
 }
 
-@media not all and (max-width: 44rem) {
-  .so-estreito { display: none; }
-}
+/* Entre o celular e o computador, o botão encurta para o nome da barbearia caber inteiro */
+@media (max-width: 52rem) { .so-largo { display: none; } }
+@media (max-width: 47rem) { .topo .marca span { display: none; } }
 
 @media (max-width: 44rem) {
-  .so-largo { display: none; }
   .topo .marca { flex: none; }
-  .topo .marca span { display: none; }
   .menu { gap: 1.05rem; }
   .menu .botao { min-height: 2.75rem; padding-inline: 1rem; }
   .pente-dentes { height: 3rem; }
@@ -474,14 +476,28 @@ html:has(.dialogo[open]) { background: var(--fundo-velado); }
   .rodape ul { display: grid; grid-template-columns: auto auto; gap: 0 2.5rem; }
 }
 
-/* Celulares estreitos. Quem entrou tem um link a mais, e o topo se aperta por igual para tudo caber. */
+/* Sem lugar para o texto, a área da barbearia vira o desenho de uma pessoa. O nome continua para os leitores de tela. */
+@media (max-width: 34rem) {
+  .area { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-inline: -.6rem; }
+  .area svg { display: block; }
+  .area span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+/* Quem entrou tem mais links: eles ganham uma linha só deles, com o Sair à vista em todas as páginas */
+@media (max-width: 28rem) {
+  .entrou { --topo: 7.1rem; }
+  .entrou .topo { flex-wrap: wrap; align-content: center; gap: 0 1.05rem; padding-block: .5rem 0; }
+  .entrou .topo::after { content: ""; order: 1; flex: 0 0 100%; height: 1px; margin-top: .5rem; background: var(--risco); }
+  .entrou .menu { display: contents; }
+  .entrou .topo .marca { margin-right: auto; }
+  .entrou .menu .so-area { order: 2; flex: 1 1 0; min-height: 2.9rem; text-align: center; }
+}
 @media (max-width: 26rem) {
-  .entrou .topo, .entrou .menu { gap: clamp(.4rem, 2.6vw, 1.05rem); }
-  .entrou .menu { font-size: clamp(.9375rem, 4.2vw, 1.0625rem); }
-  .entrou .menu .botao { padding-inline: clamp(.6rem, 3.4vw, 1rem); }
+  .topo, .menu { gap: .85rem; }
+  .menu .botao { padding-inline: .9rem; }
 }
 @media (max-width: 22rem) {
-  .topo, .menu { gap: .6rem; }
+  .topo, .menu { gap: .5rem; }
+  .menu { font-size: 1rem; }
   .menu .botao { padding-inline: .6rem; }
 }
 

@@ -5,6 +5,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5433/barbearia}
     username: ${DB_USUARIO:barbearia}
     password: ${DB_SENHA:barbearia}
+    hikari:
+      data-source-properties:
+        # O erro do banco traria o nome ou o telefone do cliente para os logs
+        logServerErrorDetail: false
   jpa:
     open-in-view: false
     hibernate:

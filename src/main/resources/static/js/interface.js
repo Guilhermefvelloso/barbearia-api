@@ -1,5 +1,5 @@
 // Peças usadas em todas as páginas: elementos, textos, mensagens e o pente de horários.
-import { intervaloDoPente } from './regras.js';
+import { DENTE, intervaloDoPente } from './regras.js';
 
 /** Cria um elemento. Textos entram como texto, nunca como HTML, porque nomes vêm de quem preenche. */
 export function criar(tag, atributos = {}, ...filhos) {
@@ -278,17 +278,17 @@ export async function retirar(linha, acao) {
 
 // ---------- Pente de horários ----------
 
-/** Desenha um intervalo do dia, com um dente a cada 15 minutos. `ativo` diz quais ficam dourados. */
+/** Desenha um intervalo do dia, com um dente a cada meia hora. `ativo` diz quais ficam dourados. */
 export function pente({ inicio, fim, ativo, descricao }) {
   const primeiro = Math.floor(inicio / 60) * 60;
   const ultimo = Math.ceil(fim / 60) * 60;
-  const total = (ultimo - primeiro) / 15;
+  const total = (ultimo - primeiro) / DENTE;
   const intervalo = intervaloDoPente((ultimo - primeiro) / 60);
 
   const dentes = [];
   const horas = [];
   for (let i = 0; i <= total; i++) {
-    const minuto = primeiro + i * 15;
+    const minuto = primeiro + i * DENTE;
     const cheia = minuto % 60 === 0;
     dentes.push(criar('i', { class: `${cheia ? 'cheia' : ''} ${ativo(minuto) ? 'ativo' : ''}`.trim(), 'data-minuto': minuto }));
     if (cheia) {

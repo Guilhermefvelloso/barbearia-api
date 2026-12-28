@@ -2,7 +2,7 @@ import { api } from './api.js';
 import { foto, icone, mexer, retratar } from './desenhos.js';
 import { detalhes, levarCodigo } from './horario.js';
 import {
-  aoVoltar, avisar, botao, carregar, conferirNome, conferirTelefone, criar, dataExiste, dataPorExtenso, duracao, emTrechos, hoje, hora,
+  aoVoltar, avisar, botao, carregar, conferirNome, conferirTelefone, criar, dataExiste, dataPorExtenso, emTrechos, hoje, hora,
   link, linkDaArea, listaVazia, mascararTelefone, mostrarConteudo, mostrarErros, mostrarEstado, ocupar, preco, somarDias,
 } from './interface.js';
 import { brilhar, comMovimento, trocarPainel } from './movimento.js';
@@ -105,8 +105,7 @@ const fazTudo = (barbeiro, lista) => lista.every((servico) => faz(barbeiro, serv
 /** O principal primeiro, depois os adicionais. */
 const servicos = () => [escolha.servico, ...(escolha.adicionais ?? [])];
 const nomes = () => servicos().map(({ nome }) => nome).join(' + ');
-const somar = (campo) => servicos().reduce((soma, servico) => soma + servico[campo], 0);
-const total = () => `${duracao(somar('duracaoMinutos'))}, ${preco(somar('preco'))}`;
+const valorTotal = () => servicos().reduce((soma, servico) => soma + servico.preco, 0);
 /** O horário foi escolhido quando os serviços eram outros. */
 const precisaConferir = () => escolha.horario.para !== chaveDe(servicos());
 
@@ -246,7 +245,7 @@ function mostrarFicha() {
         onclick: () => irPara(etapa),
       }, desenho, textos))
       : criar('li', {}, textos);
-  }), ...(servico ? [criar('li', {}, textosDa('Total', total()))] : []));
+  }), ...(servico ? [criar('li', {}, textosDa('Total', preco(valorTotal())))] : []));
 }
 
 // ---------- Serviço e barbeiro ----------
@@ -255,16 +254,13 @@ const irParaCadastros = () => linkDaArea('Ir para Cadastros', '/cadastros.html')
 
 const maiorPalavra = (nome) => Math.max(...nome.split(/\s+/).map((palavra) => palavra.length));
 
-/** A foto de um lado e os dados do outro. Num adicional, o tempo e o preço somam. */
-function partesDoServico({ nome, desenho, duracaoMinutos, preco: valor }, adicional = false) {
-  const mais = adicional ? '+ ' : '';
+/** A foto de um lado, o nome e o preço do outro. Num adicional, o preço soma. */
+function partesDoServico({ nome, desenho, preco: valor }, adicional = false) {
   return [
     foto(desenho, '7rem'),
     criar('b', { style: `--letras: ${maiorPalavra(nome)}` }, nome),
     criar('i', { class: 'caixinha' }),
-    criar('span', { class: 'escolha-dados' },
-      criar('span', {}, `${mais}${duracao(duracaoMinutos)}`), ' ',
-      criar('span', { class: 'escolha-preco' }, `${mais}${preco(valor)}`)),
+    criar('span', { class: 'escolha-preco' }, `${adicional ? '+ ' : ''}${preco(valor)}`),
   ];
 }
 
@@ -346,10 +342,7 @@ function mostrarAdicionais() {
         repetidos.textContent = porQueSairam(servicos(), demais.filter((servico) => !combina(servico)));
         repetidos.hidden = !repetidos.textContent;
         impossiveis.hidden = !cartoes.some((cartao) => cartao.disabled && !cartao.parentElement.hidden);
-        soma.replaceChildren(
-          criar('span', { class: 'so-leitor' }, 'Total: '),
-          criar('span', {}, duracao(somar('duracaoMinutos'))), ' ',
-          criar('span', {}, preco(somar('preco'))));
+        soma.replaceChildren(criar('span', {}, 'Total'), ' ', criar('b', {}, preco(valorTotal())));
       };
 
       const lista = criar('ul', { class: 'escolhas' }, cartoes.map((cartao) => criar('li', {}, cartao)));
@@ -398,7 +391,7 @@ async function continuar() {
 function naoCabe(pedida) {
   const { adicionais } = escolha;
   return adicionais.length
-    ? `Com ${juntar(adicionais.map(({ nome }) => nome))}, o atendimento leva ${duracao(somar('duracaoMinutos'))} e não cabe às ${pedida}. Escolha outro horário.`
+    ? `Com ${juntar(adicionais.map(({ nome }) => nome))}, o atendimento não cabe às ${pedida}. Escolha outro horário.`
     : `O horário das ${pedida} não está mais livre. Escolha outro.`;
 }
 
@@ -510,14 +503,14 @@ function mostrarHorarios() {
   });
 }
 
-/** Os quartos de hora ficam sempre na mesma coluna. Onde não há horário livre, sobra um traço. */
+/** A hora cheia e a meia hora ficam sempre nas mesmas colunas. Onde não há horário livre, sobra um traço. */
 function periodo(nome, livres) {
   if (!livres.length) return null;
   const porHora = new Map(livres.map((livre) => [hora(livre.inicio), livre]));
   const horas = livres.map(({ inicio }) => Number(inicio.slice(11, 13)));
   const casas = [];
   for (let h = horas[0]; h <= horas.at(-1); h++) {
-    for (const minutos of ['00', '15', '30', '45']) {
+    for (const minutos of ['00', '30']) {
       const horario = `${String(h).padStart(2, '0')}:${minutos}`;
       const livre = porHora.get(horario);
       casas.push(livre
@@ -560,7 +553,7 @@ function mostrarRevisao() {
     adicionais,
     barbeiroNome: barbeiro.nome,
     ...horario,
-    preco: somar('preco'),
+    preco: valorTotal(),
   }, {
     contato: [['Nome', 'contato', nome], ['Telefone', 'contato', telefone]],
     trocar: (etapa, rotulo) => criar('button', {

@@ -1,6 +1,7 @@
 package br.com.barbearia.aviso;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
@@ -27,13 +28,16 @@ class AvisoTest {
     private static final String TELEFONE = "+5521999991234";
     private static final String CHAVE = "chave&inventada=1";
     private static final String TOKEN = "123456:token-inventado";
-    private static final Aviso AVISO =
-            new Aviso(TipoAviso.AGENDADO, "Corte & barba", "João", LocalDateTime.parse("2027-01-15T14:00"));
+    private static final Aviso AVISO = new Aviso(TipoAviso.AGENDADO, "Ana Lima", "21999991234", "Corte & barba",
+            List.of(), "João", LocalDateTime.parse("2027-01-15T14:00"));
     private static final String TEXTO = """
             Novo agendamento
+            Cliente: Ana Lima
+            Telefone: (21) 99999-1234
             Serviço: Corte & barba
             Barbeiro: João
-            Data: 15/01/2027 às 14:00""";
+            Data: 15/01/2027 às 14:00
+            Conversar: https://wa.me/5521999991234""";
 
     private final ServidorFalso servidor = new ServidorFalso();
 
@@ -43,10 +47,64 @@ class AvisoTest {
     }
 
     @Test
-    void oTextoTemSoTipoServicoBarbeiroDataEHora() {
+    void oTextoTrazComQuemFalarEOQueFoiMarcado() {
         assertThat(AVISO.texto()).isEqualTo(TEXTO);
-        assertThat(new Aviso(TipoAviso.CANCELADO, "Corte", "Ana", LocalDateTime.parse("2027-02-01T09:05")).texto())
-                .isEqualTo("Agendamento cancelado\nServiço: Corte\nBarbeiro: Ana\nData: 01/02/2027 às 09:05");
+        assertThat(new Aviso(TipoAviso.CANCELADO, "Bia", "21988887777", "Corte", List.of("Barba", "Sobrancelha"), "Ana",
+                LocalDateTime.parse("2027-02-01T09:15")).texto()).isEqualTo("""
+                Agendamento cancelado
+                Cliente: Bia
+                Telefone: (21) 98888-7777
+                Serviço: Corte
+                Adicionais: Barba, Sobrancelha
+                Barbeiro: Ana
+                Data: 01/02/2027 às 09:15
+                Conversar: https://wa.me/5521988887777""");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "2133334444,  (21) 3333-4444,  fixo",
+            "2199991234,  (21) 9999-1234,  celular antigo sem o 9",
+            "21333344445, (21) 33334-4445, número a mais"})
+    void oLinkDoWhatsAppSoApareceParaCelular(String telefone, String escrito, String caso) {
+        assertThat(de("Ana", telefone).texto()).as(caso)
+                .contains("\nTelefone: " + escrito + "\n").doesNotContain("Conversar", "wa.me");
+    }
+
+    /** O nome vem de um formulário público, e o aviso chega ao celular da barbearia. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', ignoreLeadingAndTrailingWhitespace = false, value = {
+            "Maria D'Ávila-Souza|Maria D'Ávila-Souza",
+            "José P. Lima Jr.|José P. Lima Jr.",
+            "João.Silva|João Silva",
+            "Ana/Bia|Ana Bia",
+            "*Ana* _Lima_ ~x~ `y`|Ana Lima x y",
+            "> - Ana|Ana",
+            "Ana https://golpe.com/x Lima|Ana Lima",
+            "Ana www.golpe.com|Ana",
+            "Ana golpe.com.br|Ana",
+            "Ana wa.me/5511900000000|Ana",
+            "Ana ana@golpe.zip|Ana",
+            "Ana ｇｏｌｐｅ．ｃｏｍ|Ana",
+            "Ana golpe.zip|Ana golpe zip",
+            "Ana ligue 21 90000-0000|Ana ligue",
+            "Ana 😀 Lima|Ana Lima",
+            "123 😀|não informado"})
+    void oNomeSaiSemLinksNemFormatacao(String digitado, String noAviso) {
+        assertThat(de(digitado, "21999991234").texto()).contains("\nCliente: " + noAviso + "\n");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\n", "\r\n", "\u2028", "\u0085", "\t", "\u200B", "\u202E"})
+    void oNomeNaoCriaLinhasNovasNemEscondeCaracteres(String quebra) {
+        assertThat(de("Ana" + quebra + "Barbeiro: Zé", "21999991234").texto().lines())
+                .hasSize(7).contains("Cliente: Ana Barbeiro Zé");
+    }
+
+    @Test
+    void oNomeCompridoECortado() {
+        assertThat(de("a".repeat(60), "21999991234").texto()).contains("Cliente: " + "a".repeat(60) + "\n");
+        assertThat(de("a".repeat(100), "21999991234").texto()).contains("Cliente: " + "a".repeat(60) + "…\n");
     }
 
     @Test
@@ -81,6 +139,17 @@ class AvisoTest {
         assertThatThrownBy(() -> whatsapp(TELEFONE).avisar(AVISO))
                 .isInstanceOf(AvisoNaoEnviadoException.class)
                 .hasMessage("o CallMeBot recusou (HTTP %d). Confira o telefone e a chave".formatted(status));
+    }
+
+    /** O CallMeBot devolve a mensagem na resposta. O nome de quem agendou não pode parecer um erro. */
+    @Test
+    void oNomeRepetidoNaRespostaNaoPareceUmaRecusa() {
+        Aviso aviso = de("Error Invalid", "21999991234");
+        servidor.responder(200, "Text to send: " + aviso.texto() + " Message queued.");
+        assertThatCode(() -> whatsapp(TELEFONE).avisar(aviso)).doesNotThrowAnyException();
+
+        servidor.responder(200, "Text to send: " + aviso.texto() + " APIKey is invalid.");
+        assertThatThrownBy(() -> whatsapp(TELEFONE).avisar(aviso)).isInstanceOf(AvisoNaoEnviadoException.class);
     }
 
     @Test
@@ -151,6 +220,12 @@ class AvisoTest {
         AvisoProperties dados = dados("whatsapp", TELEFONE, CHAVE, TOKEN, "987");
 
         assertThat(dados.toString() + dados.whatsapp() + dados.telegram()).doesNotContain("99999", "inventad", "987");
+        assertThat(AVISO.toString()).doesNotContain("Ana", "99999");
+    }
+
+    private static Aviso de(String cliente, String telefone) {
+        return new Aviso(TipoAviso.AGENDADO, cliente, telefone, "Corte", List.of(), "João",
+                LocalDateTime.parse("2027-01-15T14:00"));
     }
 
     private Avisador whatsapp(String telefone) {

@@ -80,24 +80,24 @@
 .escolha b { color: var(--camisa); font: 400 var(--letra)/1 var(--letreiro); text-transform: uppercase; overflow-wrap: anywhere; }
 .escolha > span { grid-column: 1 / -1; }
 
-/* Um serviço tem a foto de um lado e os dados do outro. A letra diminui só o necessário para a maior palavra caber. */
+/* Um serviço tem a foto de um lado, e o nome e o preço do outro, juntos no meio. A altura que sobra se divide em cima e
+   embaixo. A letra diminui só o necessário para a maior palavra caber. */
 .escolha:has(.foto) {
   --foto: clamp(5.5rem, 26cqi, 7rem);
-  grid-template: 1fr auto / var(--foto) minmax(0, 1fr) auto;
-  gap: .4rem 1.1rem;
+  grid-template: 1fr auto auto 1fr / var(--foto) minmax(0, 1fr) auto;
+  gap: 0 1.1rem;
   min-height: 0;
   padding: 0 1.1rem 0 0;
 }
-.escolha > .foto { grid-area: 1 / 1 / 3 / 2; align-self: stretch; min-height: calc(var(--foto) * 1.22); border-radius: 2px 0 0 2px; }
+.escolha > .foto { grid-area: 1 / 1 / -1 / 2; align-self: stretch; min-height: calc(var(--foto) * 1.22); border-radius: 2px 0 0 2px; }
 .escolha .icone { width: 3.4rem; }
-.escolha:has(.foto) b { padding-top: .9rem; font-size: clamp(1.6rem, calc((100cqi - var(--foto) - 4.9rem) / (var(--letras) * .4)), var(--letra)); }
-.escolha > .escolha-dados { grid-area: 2 / 2 / 3 / -1; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; padding-bottom: .8rem; }
-.escolha-preco { color: var(--destaque); font: 400 1.8rem/1.1 var(--letreiro); }
+.escolha:has(.foto) b { grid-area: 2 / 2; padding-top: .9rem; font-size: clamp(1.6rem, calc((100cqi - var(--foto) - 4.9rem) / (var(--letras) * .4)), var(--letra)); }
+.escolha > .escolha-preco { grid-area: 3 / 2 / 4 / -1; padding-block: .4rem .8rem; color: var(--destaque); font: 400 2.1rem/1.1 var(--letreiro); }
 
 /* A marca de feito fica no canto. Nas listas em que só se escolhe um, ela só aparece no escolhido. */
 .escolha .caixinha { align-self: start; width: 1.6rem; height: 1.6rem; }
 .escolha .caixinha::before { margin-top: -.25rem; scale: 1.5; }
-.escolha:has(.foto) .caixinha { margin-top: 1.1rem; }
+.escolha:has(.foto) .caixinha { grid-area: 1 / 3 / -1 / 4; margin-top: 1.1rem; }
 .uma-so [aria-pressed="false"] .caixinha { visibility: hidden; }
 
 /* O escolhido: moldura por cima da foto, fundo de latão e as outras fotos mais discretas */
@@ -107,7 +107,7 @@
 
 /* Não dá para marcar: a cor sai da foto, mas o texto continua legível */
 .escolha[disabled] { background: none; box-shadow: inset 0 0 0 1px var(--risco); color: var(--camisa-apagada); cursor: default; }
-.escolha[disabled] :is(b, .escolha-preco) { color: inherit; }
+.escolha[disabled] > :is(b, .escolha-preco) { color: inherit; }
 .escolha[disabled] .foto { filter: grayscale(1) brightness(.55); }
 .escolha[disabled] .caixinha { visibility: hidden; }
 
@@ -127,7 +127,8 @@
   border-top: 1px solid var(--risco);
   background: var(--fundo);
 }
-.soma p { display: flex; flex-wrap: wrap; gap: 0 1.6rem; color: var(--destaque); font: 400 2.8rem/1.1 var(--letreiro); text-transform: uppercase; }
+.soma p { display: flex; align-items: baseline; gap: .7rem; color: var(--camisa-suave); }
+.soma b { color: var(--destaque); font: 400 2.8rem/1.1 var(--letreiro); }
 
 /* Data */
 .dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(.35rem, .9vw, .7rem); }
@@ -156,7 +157,7 @@
 .outra-data .campo { flex: 0 1 13rem; }
 .outra-data .botao { min-height: 3.1rem; margin-top: 1.95rem; }
 
-/* Horário: cada linha tem os quartos de hora na mesma coluna */
+/* Horário: a hora cheia e a meia hora ficam sempre nas mesmas colunas */
 .periodo + .periodo { margin-top: 1.8rem; }
 .periodo h3 { margin-bottom: .7rem; font-size: 1.0625rem; font-weight: 600; }
 .horarios { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: .5rem; }
@@ -242,7 +243,7 @@
   .progresso-texto { display: block; color: var(--camisa-suave); font-size: .9375rem; }
   .escolha { --letra: 2.6rem; min-height: 0; padding: .85rem 1.1rem; }
   .escolha .icone { width: 2.75rem; }
-  .soma p { display: grid; font-size: 2.1rem; }
+  .soma b { font-size: 2.1rem; }
   .dia b { font-size: 2.1rem; }
   .horarios { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .contato :is(.campo, .botao, [data-aviso]), .etapa [data-confirmar], .pronto-acoes .botao { width: 100%; }
@@ -254,6 +255,6 @@
 /* Celular deitado: o total fica mais baixo, para sobrar tela para os cartões */
 @media (max-height: 30rem) {
   .soma { padding-block: .4rem calc(.4rem + env(safe-area-inset-bottom)); }
-  .soma p { display: flex; font-size: 2.1rem; }
+  .soma b { font-size: 2.1rem; }
   .soma .botao { min-height: 2.75rem; padding-block: 0; }
 }

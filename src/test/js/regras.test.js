@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  combinam, diasPorExtenso, expediente, intervaloDoPente, juntar, linhaInteira, paredeDeFotos, porQueSairam,
+  combinam, DENTE, diasPorExtenso, expediente, intervaloDoPente, juntar, linhaInteira, paredeDeFotos, porQueSairam, usaODente,
 } from '../../main/resources/static/js/regras.js';
 
 const servico = (nome, desenho) => ({ nome, desenho });
@@ -88,6 +88,16 @@ test('no celular, a parede não deixa vazio ao lado de nenhuma foto', () => {
     }
     assert.equal(meia % 2, 0, `${quantas} fotos: vazio no fim`);
   }
+});
+
+test('cada dente do pente vale meia hora', () => {
+  assert.equal(DENTE, 30);
+  const dentes = (inicio, fim) => [540, 570, 600, 630].filter((minuto) => usaODente(minuto, inicio, fim));
+  assert.deepEqual(dentes(540, 570), [540]); // 09:00 às 09:30
+  assert.deepEqual(dentes(540, 550), [540]); // um serviço rápido também aparece
+  assert.deepEqual(dentes(540, 590), [540, 570]); // 09:00 às 09:50
+  assert.deepEqual(dentes(555, 585), [540, 570]); // 09:15 às 09:45, marcado antes da regra
+  assert.deepEqual(dentes(570, 630), [570, 600]);
 });
 
 test('as horas do pente ficam a intervalos iguais e cabem no celular', () => {

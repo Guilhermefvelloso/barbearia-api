@@ -5,8 +5,6 @@ import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import br.com.barbearia.barbeiro.Barbeiro;
 import br.com.barbearia.cliente.Cliente;
@@ -38,6 +36,10 @@ public class Agendamento {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "cliente_id", nullable = false)
     private Cliente cliente;
+
+    /** O nome escrito ao agendar pelo telefone, que pode ser outro no cadastro. Nem todo agendamento tem. */
+    @Column(name = "nome_digitado", length = 100)
+    private String nomeDigitado;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "barbeiro_id", nullable = false)
@@ -80,9 +82,10 @@ public class Agendamento {
      * O primeiro serviço é o principal e os outros são adicionais. Guarda a soma das durações e dos preços,
      * para uma mudança futura nos serviços não alterar o que foi combinado.
      */
-    public Agendamento(Cliente cliente, Barbeiro barbeiro, List<Servico> servicos, LocalDateTime inicio,
-            String codigo) {
+    public Agendamento(Cliente cliente, String nomeDigitado, Barbeiro barbeiro, List<Servico> servicos,
+            LocalDateTime inicio, String codigo) {
         this.cliente = cliente;
+        this.nomeDigitado = nomeDigitado;
         this.barbeiro = barbeiro;
         this.servico = servicos.getFirst();
         this.adicionais.addAll(servicos.subList(1, servicos.size()));
@@ -120,6 +123,11 @@ public class Agendamento {
         return cliente;
     }
 
+    /** Como chamar quem marcou este horário. */
+    public String getNomeParaContato() {
+        return nomeDigitado == null ? cliente.getNome() : nomeDigitado;
+    }
+
     public Barbeiro getBarbeiro() {
         return barbeiro;
     }
@@ -130,13 +138,6 @@ public class Agendamento {
 
     public List<Servico> getAdicionais() {
         return adicionais.stream().sorted(Servico.POR_NOME).toList();
-    }
-
-    /** O principal primeiro, como em "Corte + Barba + Sobrancelha". */
-    public String getNomesDosServicos() {
-        return Stream.concat(Stream.of(servico), getAdicionais().stream())
-                .map(Servico::getNome)
-                .collect(Collectors.joining(" + "));
     }
 
     public LocalDateTime getInicio() {

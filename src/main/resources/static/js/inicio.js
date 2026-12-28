@@ -1,6 +1,6 @@
 import { api } from './api.js';
 import { foto } from './desenhos.js';
-import { aoVoltar, carregar, criar, duracao, emMinutos, emTrechos, linkDaArea, listaVazia, mostrarConteudo, pente, preco } from './interface.js';
+import { aoVoltar, carregar, criar, emMinutos, emTrechos, linkDaArea, listaVazia, mostrarConteudo, pente, preco } from './interface.js';
 import { brilhar, comMovimento, gsap, ScrollTrigger } from './movimento.js';
 import { expediente, linhaInteira, paredeDeFotos } from './regras.js';
 
@@ -183,7 +183,6 @@ function placa(servico, largura) {
       criar('h3', { class: 'letreiro', style: `--letras: ${letras}` }, servico.nome),
       criar('p', { class: 'placa-dados' },
         criar('span', { class: 'placa-preco' }, preco(servico.preco)), ' ',
-        criar('span', {}, duracao(servico.duracaoMinutos)), ' ',
         criar('span', { class: 'placa-agendar' }, 'Agendar'))));
 }
 

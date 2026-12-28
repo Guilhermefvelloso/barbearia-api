@@ -96,6 +96,12 @@ export const linhaInteira = (i, quantas) => i % 3 === 0 && i !== quantas - 2;
 
 // ---------- Pente de horários ----------
 
+/** Quantos minutos vale cada dente. É o mesmo intervalo dos horários oferecidos, em AgendamentoService.java. */
+export const DENTE = 30;
+
+/** Diz se o atendimento usa alguma parte do dente. Um marcado às 09:15, antes dessa regra, aparece no das 09:00. */
+export const usaODente = (minuto, inicio, fim) => inicio < minuto + DENTE && fim > minuto;
+
 const CABEM = 6;
 
 /**

@@ -2,8 +2,6 @@
 .painel { padding: calc(var(--topo) + clamp(1.4rem, 3.4vw, 2.6rem)) var(--margem) 5rem; }
 
 .painel-topo { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0 2.5rem; }
-/* Sair, no celular: largo o bastante para o dedo, com o texto encostado na margem */
-.painel-topo .botao-texto { min-width: 2.75rem; padding-inline: 0; text-align: right; }
 
 /* Agenda */
 .totais { display: flex; flex-wrap: wrap; gap: .2rem 2rem; padding-bottom: 1.1rem; color: var(--camisa-suave); }
@@ -56,6 +54,8 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+/* No celular, o link é mais largo que o texto, e o número continua ao lado da palavra */
+@media (max-width: 28rem) { .contador { left: calc(50% + 1.4rem); } }
 
 .dia-atual { margin: 2rem 0 0; font-size: 1.375rem; font-weight: 600; line-height: 1.3; }
 .dia-atual::first-letter { text-transform: uppercase; }

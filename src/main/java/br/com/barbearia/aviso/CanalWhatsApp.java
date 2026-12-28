@@ -27,8 +27,12 @@ class CanalWhatsApp implements CanalDeAviso {
         HttpResponse<String> resposta =
                 http.fazer(HttpRequest.newBuilder(URI.create(endereco + "?" + campos)).GET().build());
 
-        // O CallMeBot responde 2xx até quando recusa. O erro só aparece no texto, que pode repetir o telefone.
+        // O CallMeBot responde 2xx até quando recusa. O erro só aparece no texto, que pode repetir o telefone e a
+        // mensagem. Ela sai da conta, porque alguém pode se chamar "Error".
         String corpo = resposta.body().toLowerCase(Locale.ROOT);
+        for (String linha : texto.toLowerCase(Locale.ROOT).split("\n")) {
+            corpo = corpo.replace(linha, "");
+        }
         if (resposta.statusCode() / 100 != 2 || corpo.contains("error") || corpo.contains("invalid")) {
             throw new AvisoNaoEnviadoException(
                     "o CallMeBot recusou (HTTP %d). Confira o telefone e a chave".formatted(resposta.statusCode()));

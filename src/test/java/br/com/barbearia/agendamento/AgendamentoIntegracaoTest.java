@@ -348,19 +348,43 @@ class AgendamentoIntegracaoTest {
                 .andExpect(jsonPath("$[*].status", contains("AGENDADO", "CANCELADO")));
     }
 
+    /** O primeiro foi marcado antes de os horários serem só de meia em meia hora. */
     @ParameterizedTest(name = "{0}")
     @CsvSource({
-            "no começo,     1, 2027-01-15T13:45",
-            "no meio,       2, 2027-01-15T14:10",
-            "no fim,        1, 2027-01-15T14:15",
-            "mesmo horário, 1, 2027-01-15T14:00",
-            "em volta,      3, 2027-01-15T13:45"})
-    void recusaHorarioSobreposto(String caso, long servicoId, String inicio) throws Exception {
-        agendar(CARLOS, CORTE, "2027-01-15T14:00").andExpect(status().isCreated());
+            "no começo,     1, 14:15, 14:45, 2027-01-15T14:00",
+            "no meio,       2, 13:45, 14:45, 2027-01-15T14:00",
+            "no fim,        1, 13:45, 14:15, 2027-01-15T14:00",
+            "mesmo horário, 1, 14:00, 14:30, 2027-01-15T14:00",
+            "em volta,      3, 14:15, 14:45, 2027-01-15T14:00"})
+    void recusaHorarioSobreposto(String caso, long servicoId, String de, String ate, String inicio) throws Exception {
+        inserirDireto("2027-01-15 " + de, "2027-01-15 " + ate);
 
         agendar(CARLOS, servicoId, inicio)
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("O barbeiro já tem um agendamento nesse horário."));
+    }
+
+    @Test
+    void recusaOQueNaoComecaNaHoraCheiaNemNaMeiaHora() throws Exception {
+        String recusa = "Os horários começam na hora cheia ou na meia hora, como 09:00 e 09:30. Escolha outro.";
+
+        for (String inicio : List.of("2027-01-15T09:15", "2027-01-15T14:45", "2027-01-15T14:01")) {
+            agendar(CARLOS, CORTE, inicio)
+                    .andExpect(status().is(422)).andExpect(jsonPath("$.detail").value(recusa));
+            agendarPorTelefone("Maria", "21988887777", inicio)
+                    .andExpect(status().is(422)).andExpect(jsonPath("$.detail").value(recusa));
+        }
+        mvc.perform(get("/clientes")).andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void osAntigosForaDaMeiaHoraContinuamNaAgendaEPodemSerCancelados() throws Exception {
+        inserirDireto("2027-01-15 09:15", "2027-01-15 09:45");
+
+        agendaDoCarlos().andExpect(jsonPath("$[*].inicio", contains("2027-01-15T09:15")));
+        horariosLivres(CARLOS, CORTE).andExpect(jsonPath("$[0].inicio").value("2027-01-15T10:00"));
+        cancelar(1).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELADO"));
+        horariosLivres(CARLOS, CORTE).andExpect(jsonPath("$[0].inicio").value("2027-01-15T09:00"));
     }
 
     @Test
@@ -379,8 +403,8 @@ class AgendamentoIntegracaoTest {
     @ParameterizedTest(name = "{0}")
     @CsvSource({
             "já passou,          2027-01-14T10:00",
-            "antes de abrir,     2027-01-15T08:45",
-            "termina após fechar, 2027-01-15T17:45"})
+            "antes de abrir,     2027-01-15T08:30",
+            "termina após fechar, 2027-01-15T18:00"})
     void recusaPassadoEForaDoExpediente(String caso, String inicio) throws Exception {
         agendar(CARLOS, CORTE, inicio).andExpect(status().is(422));
     }
@@ -464,7 +488,7 @@ class AgendamentoIntegracaoTest {
     void naoCadastraOClienteQuandoOHorarioERecusado() throws Exception {
         agendar(CARLOS, CORTE, "2027-01-15T14:00").andExpect(status().isCreated());
 
-        agendarPorTelefone("Maria", "21988887777", "2027-01-15T14:15").andExpect(status().isConflict());
+        agendarPorTelefone("Maria", "21988887777", "2027-01-15T14:00").andExpect(status().isConflict());
         agendarPorTelefone("Maria", "21988887777", "2027-01-15T20:00").andExpect(status().is(422));
 
         mvc.perform(get("/clientes")).andExpect(jsonPath("$.length()").value(1));
@@ -488,28 +512,29 @@ class AgendamentoIntegracaoTest {
 
     @Test
     void mostraOsHorariosLivresComAAgendaVaziaParcialECheia() throws Exception {
-        horariosLivresDoPedro().andExpect(jsonPath("$[*].inicio", contains("2027-01-15T09:00", "2027-01-15T09:15",
-                "2027-01-15T09:30", "2027-01-15T09:45", "2027-01-15T10:00", "2027-01-15T10:15", "2027-01-15T10:30")));
+        horariosLivresDoPedro().andExpect(jsonPath("$[*].inicio", contains("2027-01-15T09:00", "2027-01-15T09:30",
+                "2027-01-15T10:00", "2027-01-15T10:30")));
 
-        agendar(PEDRO, CORTE, "2027-01-15T09:45").andExpect(status().isCreated());
+        agendar(PEDRO, CORTE, "2027-01-15T09:30").andExpect(status().isCreated());
         horariosLivresDoPedro()
-                .andExpect(jsonPath("$[*].inicio", contains("2027-01-15T09:00", "2027-01-15T09:15",
-                        "2027-01-15T10:15", "2027-01-15T10:30")))
+                .andExpect(jsonPath("$[*].inicio",
+                        contains("2027-01-15T09:00", "2027-01-15T10:00", "2027-01-15T10:30")))
                 .andExpect(jsonPath("$[0].fim").value("2027-01-15T09:30"));
 
-        agendar(PEDRO, CORTE, "2027-01-15T09:15").andExpect(status().isCreated());
-        agendar(PEDRO, CORTE, "2027-01-15T10:15").andExpect(status().isCreated());
+        for (String inicio : List.of("2027-01-15T09:00", "2027-01-15T10:00", "2027-01-15T10:30")) {
+            agendar(PEDRO, CORTE, inicio).andExpect(status().isCreated());
+        }
         horariosLivresDoPedro().andExpect(status().isOk()).andExpect(jsonPath("$", empty()));
 
         cancelar(1).andExpect(status().isOk());
-        horariosLivresDoPedro().andExpect(jsonPath("$[*].inicio", contains("2027-01-15T09:45")));
+        horariosLivresDoPedro().andExpect(jsonPath("$[*].inicio", contains("2027-01-15T09:30")));
     }
 
     /** O expediente do Pedro tem 2 horas, e corte com barba mais um corte ocupam uma e meia. */
     @Test
     void osHorariosLivresContamOTempoDosAdicionais() throws Exception {
         horariosLivres(PEDRO, CORTE_E_BARBA, CORTE)
-                .andExpect(jsonPath("$[*].inicio", contains("2027-01-15T09:00", "2027-01-15T09:15", "2027-01-15T09:30")))
+                .andExpect(jsonPath("$[*].inicio", contains("2027-01-15T09:00", "2027-01-15T09:30")))
                 .andExpect(jsonPath("$[0].fim").value("2027-01-15T10:30"));
 
         agendar(PEDRO, CORTE, "2027-01-15T10:30").andExpect(status().isCreated());
@@ -570,8 +595,8 @@ class AgendamentoIntegracaoTest {
     @Test
     void aRestricaoDoBancoRecusaOQueOServiceNaoTemComoVer() {
         CompletableFuture<Integer> pedido = transacao.execute(status -> {
-            inserirDireto("2027-01-15 14:00", "2027-01-15 14:30");
-            CompletableFuture<Integer> emEspera = CompletableFuture.supplyAsync(() -> statusAoAgendar("2027-01-15T14:15"));
+            inserirDireto("2027-01-15 14:15", "2027-01-15 14:45");
+            CompletableFuture<Integer> emEspera = CompletableFuture.supplyAsync(() -> statusAoAgendar("2027-01-15T14:00"));
             esperarUmPedidoTravar();
             return emEspera;
         });
@@ -599,10 +624,10 @@ class AgendamentoIntegracaoTest {
     void respondeConflitoQuandoOBancoDesfazUmDeadlock() {
         CompletableFuture<Integer> pedido = transacao.execute(status -> {
             jdbc.execute("SET LOCAL deadlock_timeout = '1min'");
-            inserirDireto("2027-01-15 14:00", "2027-01-15 14:30");
-            CompletableFuture<Integer> emEspera = CompletableFuture.supplyAsync(() -> statusAoAgendar("2027-01-15T14:15"));
+            inserirDireto("2027-01-15 13:45", "2027-01-15 14:15");
+            CompletableFuture<Integer> emEspera = CompletableFuture.supplyAsync(() -> statusAoAgendar("2027-01-15T14:00"));
             esperarUmPedidoTravar();
-            inserirDireto("2027-01-15 14:30", "2027-01-15 15:00");
+            inserirDireto("2027-01-15 14:15", "2027-01-15 14:45");
             return emEspera;
         });
 
