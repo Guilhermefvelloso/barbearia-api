@@ -1,12 +1,16 @@
 package br.com.barbearia.barbeiro;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashSet;
+import java.util.Optional;
 import java.util.Set;
 
 import br.com.barbearia.comum.RegraNegocioException;
+import br.com.barbearia.servico.Desenho;
 import br.com.barbearia.servico.Servico;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -83,6 +87,14 @@ public class Barbeiro {
 
     public boolean faz(Servico servico) {
         return servicos.contains(servico);
+    }
+
+    /** O serviço de corte e barba que ele faz por menos do que esse valor, se houver. */
+    public Optional<Servico> comboPorMenosDe(BigDecimal separados) {
+        return servicos.stream()
+                .filter(servico -> servico.isAtivo() && servico.getDesenho() == Desenho.CORTE_E_BARBA)
+                .filter(combo -> combo.getPreco().compareTo(separados) < 0)
+                .min(Comparator.comparing(Servico::getPreco));
     }
 
     /** Só olha a semana. Os feriados e as folgas ficam no Calendario. */

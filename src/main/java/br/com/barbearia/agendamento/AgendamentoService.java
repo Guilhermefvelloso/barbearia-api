@@ -21,6 +21,7 @@ import br.com.barbearia.comum.RecursoNaoEncontradoException;
 import br.com.barbearia.comum.RegraNegocioException;
 import br.com.barbearia.fechamento.Calendario;
 import br.com.barbearia.fechamento.DataFechadaService;
+import br.com.barbearia.servico.Desenho;
 import br.com.barbearia.servico.Servico;
 import br.com.barbearia.servico.ServicoService;
 import org.springframework.context.ApplicationEventPublisher;
@@ -284,6 +285,23 @@ public class AgendamentoService {
                 throw new RegraNegocioException("%s não faz %s.".formatted(barbeiro.getNome(), servico.getNome()));
             }
         }
+        recusarCorteEBarbaSeparados(barbeiro, servicos);
+    }
+
+    /** Se o barbeiro faz o combo e ele sai mais barato, vale o combo. O site faz a mesma conta (regras.js). */
+    private void recusarCorteEBarbaSeparados(Barbeiro barbeiro, List<Servico> servicos) {
+        for (Servico corte : doTipo(Desenho.CORTE, servicos)) {
+            for (Servico barba : doTipo(Desenho.BARBA, servicos)) {
+                barbeiro.comboPorMenosDe(corte.getPreco().add(barba.getPreco())).ifPresent(combo -> {
+                    throw new RegraNegocioException("%s e %s juntos têm combo, que sai mais barato. Escolha %s."
+                            .formatted(corte.getNome(), barba.getNome(), combo.getNome()));
+                });
+            }
+        }
+    }
+
+    private List<Servico> doTipo(Desenho desenho, List<Servico> servicos) {
+        return servicos.stream().filter(servico -> servico.getDesenho() == desenho).toList();
     }
 
     /** O principal vem primeiro. Um agendamento antigo não passa por aqui, então continua abrindo. */
@@ -300,6 +318,12 @@ public class AgendamentoService {
                             .formatted(completo.getNome(), outro.getNome()));
                 }
             }
+        }
+        List<Servico> deCabelo = servicos.stream().filter(servico -> servico.getDesenho().ehDeCabelo()).toList();
+        if (deCabelo.size() > 1) {
+            throw new RegraNegocioException(
+                    "%s e %s não podem ir no mesmo agendamento. Escolha só um serviço de cabelo."
+                            .formatted(deCabelo.get(0).getNome(), deCabelo.get(1).getNome()));
         }
         return servicos;
     }

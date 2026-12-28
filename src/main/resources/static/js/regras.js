@@ -1,32 +1,122 @@
 // Contas e regras que não mexem na página. Ficam separadas para os testes conferirem sozinhas (src/test/js).
 
-// ---------- Serviços ----------
+// ---------- Serviços que vão juntos ----------
 
 /** O que um tipo de serviço já traz dentro. O servidor confere de novo, em Desenho.java. */
 const INCLUI = { CORTE_E_BARBA: ['CORTE', 'BARBA'] };
 
+/** Os que mudam o cabelo: cada agendamento leva só um. */
+const DE_CABELO = ['CORTE', 'CORTE_E_BARBA', 'NEVOU', 'LUZES'];
+
 const jaInclui = (um, outro) => Boolean(INCLUI[um.desenho]?.includes(outro.desenho));
+const ehDeCabelo = ({ desenho }) => DE_CABELO.includes(desenho);
 
 /** Diz se os dois podem ir no mesmo agendamento. Vale o tipo do desenho, e não o nome digitado. */
-export const combinam = (um, outro) => !jaInclui(um, outro) && !jaInclui(outro, um);
+export const combinam = (um, outro) =>
+  !jaInclui(um, outro) && !jaInclui(outro, um) && !(ehDeCabelo(um) && ehDeCabelo(outro));
 
-/** Explica por que alguns serviços saíram da lista. Vazio quando nenhum saiu. */
-export function porQueSairam(escolhidos, sairam) {
-  const frases = [];
-  escolhidos.forEach((escolhido) => {
-    const dentro = nomesDe(sairam.filter((outro) => jaInclui(escolhido, outro)));
-    if (dentro.length) {
-      frases.push(`${juntar(dentro)} ${dentro.length > 1 ? 'ficaram de fora porque já estão' : 'ficou de fora porque já está'} em ${escolhido.nome}.`);
-    }
-  });
-  sairam.forEach((saiu) => {
-    const dentro = nomesDe(escolhidos.filter((outro) => jaInclui(saiu, outro)));
-    if (dentro.length) frases.push(`${saiu.nome} ficou de fora porque já inclui ${juntar(dentro)}.`);
-  });
-  return frases.join(' ');
+export const fazTudo = (barbeiro, servicos) =>
+  servicos.every(({ id }) => barbeiro.servicos.some((servico) => servico.id === id));
+
+// Em centavos, porque para o computador 0,10 + 0,20 não dá 0,30
+const centavos = (servicos) => servicos.reduce((soma, { preco }) => soma + Math.round(preco * 100), 0);
+
+export const somar = (servicos) => centavos(servicos) / 100;
+
+// ---------- Combos e adicionais ----------
+// O `catalogo` traz os serviços ativos, com preço, e os barbeiros que podem atender.
+
+const doTipo = (desenho, { servicos }) => servicos.filter((servico) => servico.desenho === desenho);
+const porPreco = (um, outro) => um.preco - outro.preco;
+
+/** Quanto o combo economiza em relação ao corte e à barba separados. Só vale se um barbeiro fizer os três. */
+function economia(combo, [corte, barba], { barbeiros }) {
+  const alguemFaz = barbeiros.some((barbeiro) => fazTudo(barbeiro, [combo, corte, barba]));
+  return alguemFaz ? Math.max(0, centavos([corte, barba]) - centavos([combo])) / 100 : 0;
 }
 
-const nomesDe = (servicos) => servicos.map(({ nome }) => nome);
+const comboDe = (par, catalogo) => doTipo('CORTE_E_BARBA', catalogo)
+  .filter((combo) => economia(combo, par, catalogo) > 0)
+  .sort(porPreco)[0];
+
+/** Com o combo disponível, Corte e Barba não vão separados. O servidor faz a mesma conta. */
+export function podemIrJuntos(um, outro, catalogo) {
+  const par = um.desenho === 'BARBA' ? [outro, um] : [um, outro];
+  const separados = par[0].desenho === 'CORTE' && par[1].desenho === 'BARBA';
+  return combinam(um, outro) && !(separados && comboDe(par, catalogo));
+}
+
+/** O que cada tipo oferece como adicional. Um serviço de outro tipo pode levar qualquer um. */
+const OFERECE = {
+  CORTE: ['BARBA', 'SOBRANCELHA', 'GENERICO'],
+  BARBA: ['CORTE', 'SOBRANCELHA', 'GENERICO'],
+  CORTE_E_BARBA: ['SOBRANCELHA', 'GENERICO'],
+  SOBRANCELHA: ['CORTE', 'BARBA', 'GENERICO'],
+  NEVOU: ['BARBA', 'SOBRANCELHA', 'GENERICO'],
+  LUZES: ['BARBA', 'SOBRANCELHA', 'GENERICO'],
+};
+
+export const adicionaisDe = (escolhido, catalogo) => catalogo.servicos.filter((outro) => outro.id !== escolhido.id
+  && (OFERECE[escolhido.desenho]?.includes(outro.desenho) ?? true)
+  && podemIrJuntos(escolhido, outro, catalogo)
+  && catalogo.barbeiros.some((barbeiro) => fazTudo(barbeiro, [escolhido, outro])));
+
+/**
+ * Os combos de quem escolheu corte, barba ou sobrancelha. Nenhum é um serviço novo: "Corte + Barba" é o de corte e
+ * barba já cadastrado, e o completo leva também a sobrancelha. O `separado` é a soma dos mesmos serviços, um a um.
+ */
+export function combosDe(escolhido, catalogo) {
+  if (!['CORTE', 'BARBA', 'SOBRANCELHA'].includes(escolhido.desenho)) return [];
+  const opcoes = (desenho) => (escolhido.desenho === desenho ? [escolhido] : doTipo(desenho, catalogo));
+  const pares = opcoes('CORTE').flatMap((corte) => opcoes('BARBA').map((barba) => [corte, barba]));
+
+  const montar = (nome, adicionais) => {
+    const quemFaz = { ...catalogo, barbeiros: catalogo.barbeiros.filter((barbeiro) => fazTudo(barbeiro, adicionais)) };
+    return pares
+      .map((par) => ({ par, servico: comboDe(par, quemFaz) }))
+      .filter(({ servico }) => servico)
+      .map(({ par, servico }) => ({
+        nome,
+        servico,
+        adicionais,
+        preco: somar([servico, ...adicionais]),
+        separado: somar([...par, ...adicionais]),
+        economia: economia(servico, par, quemFaz),
+      }))
+      // Com mais de um corte ou barba no cadastro, vale a menor economia, que é verdade para todos
+      .sort((um, outro) => um.economia - outro.economia)[0];
+  };
+  const doisServicos = escolhido.desenho !== 'SOBRANCELHA' && montar('Corte + Barba', []);
+  const completo = opcoes('SOBRANCELHA').sort(porPreco)
+    .map((sobrancelha) => montar('Corte + Barba + Sobrancelha', [sobrancelha])).find(Boolean);
+  return [doisServicos, completo].filter(Boolean);
+}
+
+/** Quanto economiza quem leva este serviço, por qualquer caminho. Zero se ele não for um combo. */
+export function economiaDe(servico, catalogo) {
+  if (servico.desenho !== 'CORTE_E_BARBA') return 0;
+  const valores = doTipo('CORTE', catalogo)
+    .flatMap((corte) => doTipo('BARBA', catalogo).map((barba) => economia(servico, [corte, barba], catalogo)))
+    .filter(Boolean);
+  return valores.length ? Math.min(...valores) : 0;
+}
+
+/** As etapas que a pessoa vai ver. Sem nada para acrescentar, ou com um barbeiro só, a pergunta não aparece. */
+export const etapasDe = ({ temAdicionais, temBarbeiros }) =>
+  ['servico', temAdicionais && 'adicionais', temBarbeiros && 'barbeiro', 'data', 'horario', 'contato'].filter(Boolean);
+
+// ---------- Textos ----------
+
+/** "Corte", "Corte e sobrancelha" e, para o combo de corte e barba, "Corte, barba e sobrancelha" */
+export function resumir(servicos) {
+  const nomes = servicos.flatMap(({ nome, desenho }) =>
+    (servicos.length > 1 && desenho === 'CORTE_E_BARBA' ? nome.split(' e ') : nome));
+  return juntar(nomes.map((nome, i) => (i ? comMinuscula(nome) : nome)));
+}
+
+/** Uma sigla, como em "SPA dos pés", continua igual. */
+export const comMinuscula = (texto) =>
+  (/^\p{Lu}\p{Ll}/u.test(texto) ? texto.charAt(0).toLowerCase() + texto.slice(1) : texto);
 
 /** "Corte", "Corte e Barba", "Corte, Barba e Luzes" */
 export const juntar = (textos) =>

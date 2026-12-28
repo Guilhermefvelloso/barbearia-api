@@ -9,6 +9,7 @@ import java.util.List;
 
 import javax.imageio.ImageIO;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
@@ -21,6 +22,12 @@ class DesenhoTest {
                 ? new Desenho[] {Desenho.CORTE, Desenho.BARBA} : new Desenho[0];
 
         assertThat(Arrays.stream(Desenho.values()).filter(desenho::jaInclui)).containsExactly(incluidos);
+    }
+
+    @Test
+    void corteCorteEBarbaNevouELuzesSaoAsEscolhasDeCabelo() {
+        assertThat(Desenho.values()).filteredOn(Desenho::ehDeCabelo)
+                .containsExactly(Desenho.CORTE, Desenho.CORTE_E_BARBA, Desenho.NEVOU, Desenho.LUZES);
     }
 
     /** O site acha os arquivos pelo nome do tipo. Uma foto pesada deixaria a página lenta no celular. */

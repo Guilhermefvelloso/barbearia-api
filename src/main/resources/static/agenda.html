@@ -18,11 +18,6 @@
     } catch { /* navegação privada: segue no escuro */ }
   </script>
   <link rel="icon" href="/img/marca.svg" type="image/svg+xml">
-  <link rel="preload" href="/fontes/navalha.ttf" as="font" type="font/ttf" crossorigin>
-  <style>
-    /* Troca suave entre as páginas. Fica aqui, e não no CSS, para já valer no primeiro desenho da página. */
-    @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
-  </style>
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/painel.css">
   <script src="/js/gsap/gsap.min.js" defer></script>
@@ -57,12 +52,13 @@
   <main id="conteudo" class="painel">
     <div class="painel-topo entra">
       <h1 class="titulo titulo-menor" tabindex="-1">Agenda</h1>
+      <a class="botao" href="/agendar.html">Agendar</a>
       <p class="totais" hidden></p>
     </div>
 
     <div class="filtros entra" hidden>
       <fieldset class="escolhas">
-        <legend>Período</legend>
+        <legend class="so-leitor">Período</legend>
         <div data-periodos></div>
       </fieldset>
       <div class="navegar-data">
@@ -70,19 +66,20 @@
         <div class="campo"><label class="so-leitor" for="data">Escolher outra data</label><input id="data" type="date"></div>
         <button class="botao botao-contorno" type="button" data-dia="1" aria-label="Próximo dia">›</button>
       </div>
-      <fieldset class="escolhas">
-        <legend>Barbeiro</legend>
+      <fieldset class="escolhas" data-quem hidden>
+        <legend class="so-leitor">Barbeiro</legend>
         <div data-barbeiros></div>
       </fieldset>
-      <div class="novidades">
-        <p role="status" data-ao-vivo></p>
-        <button class="botao-texto" type="button" data-som></button>
-        <p data-som-bloqueado hidden>Clique em qualquer lugar da página para o navegador liberar o som.</p>
-        <button class="botao-texto" type="button" data-vistos hidden>Marcar novos como vistos</button>
-      </div>
+      <button class="botao-texto" type="button" data-vistos hidden>Marcar novos como vistos</button>
+      <p class="falhou" role="alert" data-falha hidden>O servidor não respondeu, e a lista pode estar desatualizada. Tentando de novo a cada 10 segundos.</p>
     </div>
 
     <div data-agenda></div>
+    <div class="novidades" hidden>
+      <p>Novos agendamentos aparecem aqui sozinhos.</p>
+      <button class="botao-texto" type="button" data-som></button>
+      <p data-som-bloqueado hidden>Toque em qualquer lugar da página para o navegador liberar o som.</p>
+    </div>
   <noscript><p class="sem-js">Ative o JavaScript do navegador para ver os horários e agendar.</p></noscript>
   </main>
 

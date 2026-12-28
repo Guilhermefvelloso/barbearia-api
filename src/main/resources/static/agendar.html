@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>Agendar horário | {{barbearia}}</title>
   <meta name="description" content="Agende em poucos passos: serviço, barbeiro, data e horário livre.">
   <meta name="theme-color" content="#120a09">
@@ -16,15 +16,22 @@
         document.querySelector('[name="theme-color"]').content = '#f8f3ee';
       }
     } catch { /* navegação privada: segue no escuro */ }
+    // Um link com a escolha pronta não começa na primeira pergunta. Sem isto, ela piscaria na tela.
+    if (location.search) document.documentElement.dataset.direto = '';
   </script>
   <link rel="icon" href="/img/marca.svg" type="image/svg+xml">
-  <link rel="preload" href="/fontes/navalha.ttf" as="font" type="font/ttf" crossorigin>
-  <style>
-    /* Troca suave entre as páginas. Fica aqui, e não no CSS, para já valer no primeiro desenho da página. */
-    @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
-  </style>
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/agendar.css">
+  <!-- Os serviços e as peças do agendar.js vêm todos juntos, sem um esperar pelo outro. Na internet do celular, faz diferença. -->
+  <link rel="preload" href="/servicos" as="fetch" crossorigin>
+  <link rel="preload" href="/barbeiros" as="fetch" crossorigin>
+  <link rel="modulepreload" href="/js/agendar.js">
+  <link rel="modulepreload" href="/js/api.js">
+  <link rel="modulepreload" href="/js/desenhos.js">
+  <link rel="modulepreload" href="/js/horario.js">
+  <link rel="modulepreload" href="/js/interface.js">
+  <link rel="modulepreload" href="/js/movimento.js">
+  <link rel="modulepreload" href="/js/regras.js">
   <script src="/js/gsap/gsap.min.js" defer></script>
   <script src="/js/tema.js" type="module"></script>
   <script src="/js/area.js" type="module"></script>
@@ -33,7 +40,7 @@
 </head>
 <body>
   <a class="pular" href="#conteudo">Ir para o conteúdo</a>
-  <header class="topo solido">
+  <header class="topo discreto">
     <a class="marca" href="/" aria-label="{{barbearia}}, página inicial"><img src="/img/marca.svg" alt="" width="32" height="32"><span>{{barbearia}}</span></a>
     <nav class="menu" aria-label="Principal">
       <a class="so-area" href="/agenda.html">Agenda</a>
@@ -57,22 +64,38 @@
   <main id="conteudo" class="agendar">
     <h1 class="so-leitor">Agendar horário</h1>
 
-    <nav class="progresso" aria-label="Etapas do agendamento">
-      <ol>
-        <li><button type="button" data-ir="servico" disabled><span>Serviço</span></button></li>
-        <li><button type="button" data-ir="adicionais" disabled><span>Adicionais</span></button></li>
-        <li><button type="button" data-ir="barbeiro" disabled><span>Barbeiro</span></button></li>
-        <li><button type="button" data-ir="data" disabled><span>Data</span></button></li>
-        <li><button type="button" data-ir="horario" disabled><span>Horário</span></button></li>
-        <li><button type="button" data-ir="contato" disabled><span>Contato</span></button></li>
-        <li><button type="button" data-ir="confirmacao" disabled><span>Confirmação</span></button></li>
-      </ol>
-      <p class="progresso-texto" aria-hidden="true"></p>
-    </nav>
+    <!-- No computador, a foto e o bilhete acompanham todas as etapas. No celular, quem acompanha é a barra do total. -->
+    <aside class="lateral" aria-labelledby="ficha-titulo">
+      <div class="lateral-foto" data-retrato>
+        <!-- A da barbearia, até a pessoa escolher o serviço. O celular não baixa. -->
+        <picture class="foto">
+          <source media="(min-width: 60rem) and (min-height: 30rem) and (min-aspect-ratio: 1/1)" srcset="/img/barbearia.jpg">
+          <img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" alt="" width="864" height="1080" fetchpriority="high">
+        </picture>
+      </div>
+      <section class="ficha">
+        <h2 id="ficha-titulo">Seu horário</h2>
+        <dl data-ficha>
+          <div><dt>Serviço</dt><dd>A escolher</dd></div>
+          <div><dt>Barbeiro</dt><dd>A escolher</dd></div>
+          <div><dt>Quando</dt><dd>A escolher</dd></div>
+        </dl>
+        <div class="ficha-total" role="status">
+          <p>Total <b data-total>R$&nbsp;0,00</b></p>
+          <p class="economia" data-economia hidden></p>
+        </div>
+      </section>
+    </aside>
 
-    <div class="agendar-corpo">
+    <div class="passos">
+      <div class="guia">
+        <a class="voltar" href="/" data-ao-inicio>Voltar ao início</a>
+        <button class="voltar" type="button" data-voltar hidden>Voltar</button>
+        <p class="passo" data-passo></p>
+      </div>
+
       <div class="etapas">
-        <!-- Já vem na página, para quem abre um link direto não encontrar a tela vazia. O agendar.js tira. -->
+        <!-- Só para quem chega por um link com a escolha pronta. O agendar.js tira. -->
         <div data-abrindo aria-busy="true">
           <div class="estado estado-carregando" role="status">
             <span class="dentinhos" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
@@ -80,25 +103,46 @@
           </div>
         </div>
 
-        <section class="etapa" data-etapa="servico" aria-labelledby="etapa-servico" hidden>
-          <h2 id="etapa-servico" class="titulo titulo-menor" tabindex="-1">Qual serviço?</h2>
-          <div data-conteudo></div>
+        <!-- A primeira pergunta já vem na página: ela aparece antes dos serviços, e nada sai do lugar quando eles chegam -->
+        <section class="etapa" data-etapa="servico" aria-labelledby="etapa-servico">
+          <div class="pergunta">
+            <h2 id="etapa-servico" class="titulo" tabindex="-1">O que vai ser?</h2>
+            <p>Escolha o serviço para começar.</p>
+          </div>
+          <div data-aviso></div>
+          <div class="etapa-corpo" data-conteudo aria-busy="true">
+            <div class="estado estado-carregando" role="status">
+              <span class="dentinhos" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+              <p>Buscando os serviços…</p>
+            </div>
+          </div>
         </section>
 
         <section class="etapa" data-etapa="adicionais" aria-labelledby="etapa-adicionais" hidden>
-          <h2 id="etapa-adicionais" class="titulo titulo-menor" tabindex="-1">Algo mais?</h2>
-          <div data-conteudo></div>
+          <div class="pergunta">
+            <h2 id="etapa-adicionais" class="titulo" tabindex="-1">Algo mais?</h2>
+            <p data-explica></p>
+          </div>
+          <div data-aviso></div>
+          <div class="etapa-corpo" data-conteudo></div>
         </section>
 
         <section class="etapa" data-etapa="barbeiro" aria-labelledby="etapa-barbeiro" hidden>
-          <h2 id="etapa-barbeiro" class="titulo titulo-menor" tabindex="-1">Com quem?</h2>
+          <div class="pergunta">
+            <h2 id="etapa-barbeiro" class="titulo" tabindex="-1">Com quem?</h2>
+            <p>O pente mostra as horas em que cada um atende.</p>
+          </div>
           <div data-aviso></div>
-          <div data-conteudo></div>
+          <div class="etapa-corpo" data-conteudo></div>
         </section>
 
         <section class="etapa" data-etapa="data" aria-labelledby="etapa-data" hidden>
-          <h2 id="etapa-data" class="titulo titulo-menor" tabindex="-1">Que dia?</h2>
-          <div data-conteudo></div>
+          <div class="pergunta">
+            <h2 id="etapa-data" class="titulo" tabindex="-1">Que dia?</h2>
+            <p data-explica></p>
+          </div>
+          <div data-aviso></div>
+          <div class="etapa-corpo" data-conteudo></div>
           <form class="outra-data" novalidate>
             <div class="campo">
               <label for="outra-data">Outra data</label>
@@ -110,50 +154,48 @@
         </section>
 
         <section class="etapa" data-etapa="horario" aria-labelledby="etapa-horario" hidden>
-          <h2 id="etapa-horario" class="titulo titulo-menor" tabindex="-1">Que horas?</h2>
+          <div class="pergunta">
+            <h2 id="etapa-horario" class="titulo" tabindex="-1">Que horas?</h2>
+            <p data-explica></p>
+          </div>
           <div data-aviso></div>
-          <div data-conteudo></div>
+          <div class="etapa-corpo" data-conteudo></div>
         </section>
 
         <section class="etapa" data-etapa="contato" aria-labelledby="etapa-contato" hidden>
-          <h2 id="etapa-contato" class="titulo titulo-menor" tabindex="-1">Quem vem?</h2>
-          <form class="contato" novalidate>
-            <div class="campo">
-              <label for="nome">Nome</label>
-              <input id="nome" name="nome" type="text" autocomplete="name" maxlength="100" required aria-describedby="nome-erro">
-              <p class="campo-erro" id="nome-erro"></p>
+          <div class="pergunta">
+            <h2 id="etapa-contato" class="titulo" tabindex="-1">Quem vem?</h2>
+            <p>Seu nome e seu telefone vão para a barbearia pelo WhatsApp.</p>
+          </div>
+          <div data-aviso></div>
+          <form class="contato papel" id="contato" novalidate>
+            <div class="campos">
+              <div class="campo">
+                <label for="nome">Nome</label>
+                <input id="nome" name="nome" type="text" autocomplete="name" autocapitalize="words" enterkeyhint="next" maxlength="100" required aria-describedby="nome-erro">
+                <p class="campo-erro" id="nome-erro"></p>
+              </div>
+              <div class="campo">
+                <label for="telefone">Telefone com DDD</label>
+                <input id="telefone" name="telefone" type="tel" inputmode="tel" autocomplete="tel-national" enterkeyhint="go" placeholder="(21) 99999-1234" required aria-describedby="telefone-erro telefone-dica">
+                <p class="campo-erro" id="telefone-erro"></p>
+                <p class="campo-dica" id="telefone-dica">Já agendou antes? Use o mesmo telefone.</p>
+              </div>
             </div>
-            <div class="campo">
-              <label for="telefone">Telefone com DDD</label>
-              <input id="telefone" name="telefone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="(21) 99999-1234" required aria-describedby="telefone-erro telefone-dica">
-              <p class="campo-erro" id="telefone-erro"></p>
-              <p class="campo-dica" id="telefone-dica">Já agendou antes? Use o mesmo telefone.</p>
-            </div>
-            <p class="campo-dica">Seu nome e seu telefone são enviados à barbearia pelo WhatsApp, para falar sobre o horário.</p>
-            <button class="botao botao-grande" type="submit">Revisar agendamento</button>
+            <p class="recado">Ao confirmar, aparece um código para você ver ou cancelar o horário depois.</p>
           </form>
         </section>
 
+        <!-- O mesmo bilhete serve para revisar e, depois de confirmado, recebe o carimbo e o código -->
         <section class="etapa" data-etapa="confirmacao" aria-labelledby="etapa-confirmacao" hidden>
-          <h2 id="etapa-confirmacao" class="titulo titulo-menor" tabindex="-1">Tudo certo?</h2>
-          <div data-conteudo></div>
-          <div data-aviso></div>
-          <button class="botao botao-grande" type="button" data-confirmar>Confirmar agendamento</button>
+          <div class="bilhete papel" data-conteudo></div>
         </section>
-
-        <section class="etapa pronto" data-etapa="pronto" aria-labelledby="etapa-pronto" hidden>
-          <h2 id="etapa-pronto" class="letreiro" tabindex="-1">Horário agendado</h2>
-          <div data-conteudo></div>
-        </section>
-
-        <button class="botao-texto voltar" type="button" data-voltar hidden>Voltar</button>
       </div>
 
-      <aside class="ficha" aria-labelledby="ficha-titulo">
-        <h2 id="ficha-titulo">Seu horário</h2>
-        <ul data-ficha></ul>
-      </aside>
-      <div class="retrato" data-retrato></div>
+      <div class="barra" data-barra>
+        <p class="barra-total noite" role="status"><span data-resumo>Total</span> <b data-soma>R$&nbsp;0,00</b></p>
+        <button class="botao botao-grande falta" type="button" form="contato" data-continuar>Continuar</button>
+      </div>
     </div>
   <noscript><style>[data-abrindo] { display: none; }</style><p class="sem-js">Ative o JavaScript do navegador para ver os horários e agendar.</p></noscript>
   </main>

@@ -1,21 +1,19 @@
 import { api } from './api.js';
-import { retratar } from './desenhos.js';
-import { detalhes, nomesDosServicos, pegarCodigo } from './horario.js';
+import { montarBilhete, nomesDosServicos, pegarCodigo, totalDoBilhete } from './horario.js';
 import {
-  aoVoltar, avisar, botao, conferirTelefone, confirmar, criar, dataPorExtenso, hora, link,
-  mascararTelefone, mostrarConteudo, mostrarErros, mostrarEstado, ocupar,
+  aoVoltar, avisar, botao, conferirTelefone, confirmar, criar, dataPorExtenso, hora, irParaOProximo, link,
+  mascararTelefone, mostrarErros, mostrarEstado, ocupar,
 } from './interface.js';
-import { trocarPainel } from './movimento.js';
+import { carimbar, trocarPainel } from './movimento.js';
 
 const achar = (seletor) => document.querySelector(seletor);
 const busca = achar('[data-busca]');
 const achado = achar('[data-achado]');
-const conteudo = achado.querySelector('[data-conteudo]');
 const formulario = busca.querySelector('form');
 const aviso = formulario.querySelector('[data-aviso]');
 
-retratar(achar('[data-retrato]'), 'GENERICO');
 mascararTelefone(formulario.elements.telefone);
+irParaOProximo(formulario.elements.codigo, formulario.elements.telefone);
 formulario.elements.codigo.value = pegarCodigo();
 // Quem usar o aparelho depois não encontra o horário aberto
 aoVoltar(() => !achado.hidden && voltarParaBusca());
@@ -36,7 +34,7 @@ formulario.addEventListener('submit', (evento) => {
     try {
       const horario = await api.meuHorario(dados);
       mostrarHorario(horario, dados);
-      trocar(busca, achado, 1, horario.servicoDesenho);
+      trocar(busca, achado, 1);
     } catch (erro) {
       if (!mostrarErros(formulario, erro.campos)) mostrarEstado(aviso, 'erro', erro.message);
     }
@@ -46,13 +44,12 @@ formulario.addEventListener('submit', (evento) => {
 function voltarParaBusca() {
   formulario.reset();
   aviso.replaceChildren();
-  trocar(achado, busca, -1, 'GENERICO');
+  trocar(achado, busca, -1);
 }
 
-function trocar(sai, entra, sentido, desenho) {
+function trocar(sai, entra, sentido) {
   trocarPainel(sai, entra, sentido, () => {
-    retratar(achar('[data-retrato]'), desenho);
-    if (sai === achado) conteudo.replaceChildren();
+    if (sai === achado) achado.replaceChildren();
     window.scrollTo(0, 0);
     entra.querySelector('h1').focus({ preventScroll: true });
   });
@@ -60,16 +57,22 @@ function trocar(sai, entra, sentido, desenho) {
 
 // ---------- Horário ----------
 
+/** O bilhete da confirmação, com o carimbo de como o horário está agora. */
 function mostrarHorario(horario, dados) {
   const { status, podeCancelar } = horario;
-  achado.querySelector('h1').textContent = podeCancelar ? 'Seu horário' : status === 'CANCELADO' ? 'Horário cancelado' : 'Já passou';
-  mostrarConteudo(conteudo,
-    detalhes(horario),
-    criar('div', { class: 'pronto-acoes' },
-      podeCancelar
-        ? botao('Cancelar horário', ({ target }) => cancelar(horario, dados, target))
-        : link('Agendar outro horário', '/agendar.html', 'botao'),
-      botao('Ver outro horário', voltarParaBusca)));
+  const situacao = podeCancelar ? 'Horário marcado' : status === 'CANCELADO' ? 'Cancelado' : 'Já passou';
+  achado.classList.toggle('sem-valor', !podeCancelar);
+  achado.replaceChildren(...montarBilhete({
+    agendado: horario,
+    titulo: criar('h1', { id: 'titulo-achado', class: 'carimbo', tabindex: '-1' }, situacao),
+    pe: criar('div', { class: 'bilhete-pe' },
+      totalDoBilhete('Total', horario.preco),
+      criar('div', { class: 'bilhete-acoes' },
+        botao('Ver outro horário', voltarParaBusca, 'voltar'),
+        podeCancelar
+          ? botao('Cancelar horário', ({ target }) => cancelar(horario, dados, target))
+          : link('Agendar outro horário', '/agendar.html', 'botao'))),
+  }));
 }
 
 async function cancelar(horario, dados, botaoDeCancelar) {
@@ -84,7 +87,10 @@ async function cancelar(horario, dados, botaoDeCancelar) {
 
   const atualizar = (atual) => {
     mostrarHorario(atual, dados);
-    achado.querySelector('h1').focus({ preventScroll: true });
+    const carimbo = achado.querySelector('h1');
+    window.scrollTo(0, 0);
+    carimbo.focus({ preventScroll: true });
+    carimbar(carimbo, achado);
   };
   await ocupar(botaoDeCancelar, 'Cancelando…', async () => {
     try {

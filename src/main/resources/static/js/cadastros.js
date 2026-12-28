@@ -2,11 +2,11 @@ import { api } from './api.js';
 import { DESENHOS, icone, mexer, sugerirDesenho } from './desenhos.js';
 import { mostrarFechamento } from './fechamento.js';
 import {
-  aoVoltar, avisar, botao, carregar, conferirNome, confirmar, criar, duracao, emTrechos,
-  listaVazia, mostrarErros, mostrarEstado, ocupar, preco, retirar,
+  aoVoltar, avisar, botao, calar, carregar, comTeclado, conferirNome, confirmar, criar, duracao, emTrechos,
+  guardarFormulario, listaVazia, mostrarErros, mostrarEstado, ocupar, preco, retirar,
 } from './interface.js';
 import { atualizarLinhas, fechar, substituir, trocarLinha } from './movimento.js';
-import { comMaiuscula, DIAS_DA_SEMANA, expediente } from './regras.js';
+import { comMaiuscula, DIAS_DA_SEMANA, expediente, fazTudo, juntar } from './regras.js';
 
 // Como os barbeiros que já estavam cadastrados quando os dias passaram a existir
 const DIAS_DE_COSTUME = DIAS_DA_SEMANA.map(([dia]) => dia).filter((dia) => dia !== 'DOMINGO');
@@ -27,9 +27,8 @@ const cadastros = [
       criar('b', {}, barbeiro.nome),
       emTrechos(expediente(barbeiro)),
     ],
-    extra: ({ servicos }) => (servicos.length
-      ? criar('ul', { class: 'servicos-feitos', 'aria-label': 'Serviços que faz' }, servicos.map((servico) =>
-        criar('li', { class: 'com-icone', 'data-mexe': true }, icone(servico.desenho), servico.nome)))
+    extra: (barbeiro) => (barbeiro.servicos.length
+      ? criar('p', {}, `Faz ${fazTudo(barbeiro, dados.servicos) ? 'todos os serviços' : juntar(barbeiro.servicos.map(({ nome }) => nome))}`)
       : alerta('Não faz nenhum serviço ativo, então não aparece em Agendar.')),
     ler: (campos) => ({
       nome: campos.get('nome').trim(),
@@ -67,8 +66,9 @@ const cadastros = [
     desenho: ({ desenho }) => icone(desenho),
     resumo: (servico) => [
       criar('b', {}, servico.nome),
-      criar('span', {}, `${duracao(servico.duracaoMinutos)}, ${preco(servico.preco)}`),
+      criar('span', {}, duracao(servico.duracaoMinutos)),
     ],
+    valor: (servico) => criar('span', { class: 'cadastrado-preco' }, preco(servico.preco)),
     extra: ({ id }) => !alguemFaz(id) && alerta('Nenhum barbeiro faz este serviço, então não dá para agendar.'),
     ler: (campos) => ({
       nome: campos.get('nome').trim(),
@@ -132,35 +132,33 @@ function lerPreco(texto) {
   return /^\d+(\.\d{1,2})?$/.test(numero) ? Number(numero) : NaN;
 }
 
-/** Barbeiros e serviços funcionam igual: um formulário, a lista com Editar e Desativar, e os desativados. */
+/** Barbeiros e serviços funcionam igual: um formulário guardado, a lista com Editar e, embaixo, os desativados. */
 function prepararCadastro(tipo, opcoes) {
   const formulario = document.querySelector(`[data-form="${tipo}"]`);
   const modelo = formulario.cloneNode(true);
   const lista = document.querySelector(`[data-lista="${tipo}"]`);
   const estado = criar('div');
   lista.before(estado);
-
-  /** No computador, dá para cadastrar vários seguidos sem tirar a mão do teclado. No celular, o teclado cobriria a lista. */
-  const comTeclado = () => window.matchMedia('(pointer: fine)').matches;
-  const voltarAoNome = () => comTeclado() && formulario.elements.nome.focus();
+  const { abrir, concluir, botaoDeAbrir } = guardarFormulario(formulario);
 
   // ---------- Linhas ----------
 
-  function linha(item, acoes, extra) {
+  function linha(item, texto, aoClicar, extra) {
     // A versão diz se a linha da tela já mostra estes dados
     return criar('li', { class: 'cadastrado', 'data-id': item.id, 'data-versao': JSON.stringify([item, extra?.textContent]), 'data-mexe': Boolean(opcoes.desenho) },
       opcoes.desenho?.(item),
       criar('div', { class: 'cadastrado-dados' }, opcoes.resumo(item), extra),
-      criar('div', { class: 'cadastrado-acoes' }, acoes.map(([texto, aoClicar]) => criar('button', {
+      opcoes.valor?.(item),
+      criar('button', {
         type: 'button',
-        class: 'botao botao-contorno',
+        class: 'botao-texto',
         'aria-label': `${texto} ${item.nome}`,
         onclick: ({ target }) => aoClicar(item, target.closest('li')),
-      }, texto))));
+      }, texto));
   }
 
-  const linhaAtiva = (item) => linha(item, [['Editar', abrirEdicao], ['Desativar', desativar]], opcoes.extra(item));
-  const linhaDesativada = (item) => linha(item, [['Reativar', reativar]]);
+  const linhaAtiva = (item) => linha(item, 'Editar', abrirEdicao, opcoes.extra(item));
+  const linhaDesativada = (item) => linha(item, 'Reativar', reativar);
 
   function mostrar() {
     [formulario, ...lista.querySelectorAll('form')].forEach((aberto) => opcoes.aoMostrar?.(aberto));
@@ -204,8 +202,7 @@ function prepararCadastro(tipo, opcoes) {
 
   opcoes.aoPreparar?.(formulario);
   aoEnviar(formulario, 'Adicionando…', opcoes.cadastrar, (novo) => {
-    formulario.reset();
-    voltarAoNome();
+    concluir();
     avisar(`Cadastro feito: ${novo.nome}.`);
     listar();
   });
@@ -249,15 +246,17 @@ function prepararCadastro(tipo, opcoes) {
     const cancelar = () => voltar(linhaAtiva(opcoes.ativos().find((ativo) => ativo.id === id) ?? item));
 
     const botaoCancelar = botao('Cancelar', cancelar);
-    edicao.querySelector('[type="submit"]').after(botaoCancelar);
+    const botaoDesativar = botao('Desativar', () => desativar(item, aberta), 'botao-texto desativar');
+    botaoDesativar.setAttribute('aria-label', `Desativar ${item.nome}`);
+    edicao.querySelector('[type="submit"]').after(botaoCancelar, botaoDesativar);
     edicao.addEventListener('keydown', ({ key }) => key === 'Escape' && !botaoCancelar.disabled && cancelar());
     aoEnviar(edicao, 'Salvando…', async (preenchido) => {
       // Cancelar no meio do caminho não desfaria o que já foi enviado
-      botaoCancelar.disabled = true;
+      botaoCancelar.disabled = botaoDesativar.disabled = true;
       try {
         return await opcoes.editar(id, preenchido);
       } finally {
-        botaoCancelar.disabled = false;
+        botaoCancelar.disabled = botaoDesativar.disabled = false;
       }
     }, (salvo) => {
       const nova = linhaAtiva(salvo);
@@ -267,6 +266,7 @@ function prepararCadastro(tipo, opcoes) {
       listar();
     });
 
+    calar();
     trocarLinha(atual, aberta);
     (comTeclado() ? edicao.elements.nome : edicao).focus();
   }
@@ -275,6 +275,7 @@ function prepararCadastro(tipo, opcoes) {
     const edicao = modelo.cloneNode(true);
     const sufixo = `-${item.id}`;
     edicao.removeAttribute('data-form');
+    edicao.hidden = false;
     edicao.setAttribute('aria-label', `Editar ${item.nome}`);
     edicao.tabIndex = -1;
     // Cada campo precisa de um id só dele na página
@@ -306,10 +307,11 @@ function prepararCadastro(tipo, opcoes) {
       await retirar(linhaDele, () => opcoes.desativar(id));
       fechar(linhaDele);
       avisar(`Cadastro desativado: ${nome}.`);
+      // O botão clicado some
+      botaoDeAbrir.focus({ preventScroll: true });
     } catch (erro) {
       avisar(`Não deu para desativar ${nome}. ${erro.message}`, 'erro');
     }
-    voltarAoNome();
     listar();
   }
 
@@ -324,7 +326,7 @@ function prepararCadastro(tipo, opcoes) {
     listar();
   }
 
-  return { opcoes, estado, lista, mostrar };
+  return { opcoes, estado, lista, mostrar, abrir };
 }
 
 // ---------- Dias e serviços do barbeiro ----------
@@ -345,10 +347,13 @@ function mostrarServicosParaMarcar(formulario, marcados) {
 
   const ids = marcados ?? new FormData(formulario).getAll('servicoIds').map(Number);
   if (!dados.servicos.length) {
-    const nomeDoServico = document.getElementById('servico-nome');
+    const [, servicos] = cadastros;
     alvo.replaceChildren(
       criar('p', { class: 'campo-dica' }, 'Cadastre um serviço primeiro. Depois ele aparece aqui para marcar.'),
-      botao('Cadastrar serviço', () => nomeDoServico.focus()));
+      botao('Cadastrar serviço', () => {
+        servicos.abrir();
+        document.getElementById('servico-nome').focus();
+      }));
     return;
   }
   alvo.replaceChildren(...dados.servicos.map(({ id, nome, desenho }) => {

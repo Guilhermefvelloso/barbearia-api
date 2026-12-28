@@ -1,5 +1,6 @@
 // As fotos e os desenhos dos serviços: qual combina com cada nome, como entram na página e quando se mexem.
 import { criar } from './interface.js';
+import { trocarFoto } from './movimento.js';
 
 /** Na ordem em que aparecem para escolher. */
 export const DESENHOS = [
@@ -32,31 +33,35 @@ export function sugerirDesenho(nome) {
 const nomeDoArquivo = (desenho) => desenho.toLowerCase().replaceAll('_', '-');
 
 /**
- * A foto do tipo do serviço, em dois tamanhos. O navegador baixa o que serve para a `largura` que ela ocupa na tela.
- * Se o arquivo faltar ou não abrir, entra o desenho.
+ * A foto do tipo do serviço, em dois tamanhos. No celular vai sempre a menor, que chega rápido. No resto, o navegador
+ * escolhe a que serve para a `largura` que ela ocupa na tela. Se o arquivo faltar ou não abrir, entra o desenho.
+ * O CSS usa o `data-foto` para enquadrar o que importa em cada uma.
  */
-export function foto(desenho, largura) {
+export function foto(desenho, largura, loading = 'lazy') {
   const arquivo = `/img/fotos/${nomeDoArquivo(desenho)}`;
-  const quadro = criar('span', { class: 'foto noite' });
+  const quadro = criar('span', { class: 'foto noite', 'data-foto': desenho });
   quadro.append(criar('img', {
     alt: '', // o nome do serviço está sempre ao lado
     width: 1000,
     height: 1250,
-    loading: 'lazy',
+    loading,
     decoding: 'async',
     onerror: () => quadro.replaceChildren(icone(desenho)),
-    sizes: largura,
+    sizes: `(max-width: 47.9rem) 1px, (max-height: 29.9rem) 1px, ${largura}`,
     srcset: `${arquivo}-celular.jpg 480w, ${arquivo}.jpg 1000w`,
     src: `${arquivo}.jpg`,
   }));
   return quadro;
 }
 
-/** A foto ao lado de um formulário ou de um agendamento. Só no computador: no celular ela fica escondida e nem é baixada. */
-export function retratar(lugar, desenho) {
-  const nova = foto(desenho, 'min(26vw, 24rem)');
-  nova.classList.add('entra');
-  lugar.replaceChildren(nova);
+/** Troca a foto de um lugar que já tem uma. A nova só entra depois de carregada, para não aparecer aos pedaços. */
+export async function retratar(lugar, desenho, largura) {
+  if (lugar.dataset.desenho === desenho) return;
+  lugar.dataset.desenho = desenho;
+  const nova = foto(desenho, largura, 'eager');
+  // Se ela não abrir, entra o desenho que ficou no lugar
+  await nova.querySelector('img').decode().catch(() => {});
+  if (lugar.dataset.desenho === desenho) trocarFoto(lugar, nova);
 }
 
 const arquivos = new Map();

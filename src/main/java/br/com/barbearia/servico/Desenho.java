@@ -14,4 +14,9 @@ public enum Desenho {
     public boolean jaInclui(Desenho outro) {
         return this == CORTE_E_BARBA && (outro == CORTE || outro == BARBA);
     }
+
+    /** Os que mudam o cabelo. Cada agendamento leva só um. */
+    public boolean ehDeCabelo() {
+        return this == CORTE || this == CORTE_E_BARBA || this == NEVOU || this == LUZES;
+    }
 }

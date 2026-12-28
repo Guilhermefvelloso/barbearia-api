@@ -18,19 +18,24 @@
     } catch { /* navegação privada: segue no escuro */ }
   </script>
   <link rel="icon" href="/img/marca.svg" type="image/svg+xml">
-  <link rel="preload" href="/fontes/navalha.ttf" as="font" type="font/ttf" crossorigin>
-  <style>
-    /* Troca suave entre as páginas. Fica aqui, e não no CSS, para já valer no primeiro desenho da página. */
-    @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
-  </style>
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/inicio.css">
-  <link rel="preload" href="/img/capa.jpg" as="image" fetchpriority="high">
+  <link rel="preload" href="/img/capa-celular.jpg" as="image" media="(max-aspect-ratio: 2/3)" fetchpriority="high">
+  <link rel="preload" href="/img/capa.jpg" as="image" media="not all and (max-aspect-ratio: 2/3)" fetchpriority="high">
+  <!-- Os cadastros e as peças do inicio.js vêm todos juntos, sem um esperar pelo outro. Na internet do celular, faz diferença. -->
+  <link rel="preload" href="/servicos" as="fetch" crossorigin>
+  <link rel="preload" href="/barbeiros" as="fetch" crossorigin>
+  <link rel="modulepreload" href="/js/inicio.js">
+  <link rel="modulepreload" href="/js/api.js">
+  <link rel="modulepreload" href="/js/desenhos.js">
+  <link rel="modulepreload" href="/js/interface.js">
+  <link rel="modulepreload" href="/js/movimento.js">
+  <link rel="modulepreload" href="/js/regras.js">
   <script>
     // Decide antes de desenhar a tela, para a página não aparecer antes da cortina
-    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (matchMedia('(min-width: 60rem) and (prefers-reduced-motion: no-preference)').matches) {
       try {
-        // A cortina é só para quem chega de fora. Entre as páginas do site, a troca já é suave.
+        // A cortina é só no computador e para quem chega de fora. No celular, a página aparece na hora.
         const deFora = !document.referrer.startsWith(location.origin);
         if (deFora && !sessionStorage.getItem('abertura')) document.documentElement.classList.add('com-cortina');
         sessionStorage.setItem('abertura', 'vista');
@@ -71,7 +76,10 @@
   <main id="conteudo">
     <section class="abertura noite" aria-labelledby="titulo">
       <div class="abertura-filme">
-        <img src="/img/capa.jpg" alt="" width="1920" height="1080">
+        <picture>
+          <source media="(max-aspect-ratio: 2/3)" srcset="/img/capa-celular.jpg" width="720" height="1080">
+          <img src="/img/capa.jpg" alt="" width="1920" height="1080" fetchpriority="high">
+        </picture>
         <video muted loop playsinline preload="none" aria-hidden="true" tabindex="-1">
           <source src="/videos/hero.mp4" type="video/mp4">
         </video>
@@ -80,7 +88,7 @@
       <div class="abertura-texto">
         <h1 id="titulo" class="letreiro">Corte com hora marcada</h1>
         <div class="abertura-acao">
-          <p>Escolha o serviço, o barbeiro e um horário livre.</p>
+          <p>{{barbearia}}: escolha o serviço, o barbeiro e um horário livre.</p>
           <a class="botao botao-grande" href="/agendar.html">Agendar horário</a>
           <a class="ja-agendou" href="/meu-horario.html">Já agendou? Veja ou cancele</a>
         </div>
@@ -93,7 +101,7 @@
         <h2 id="titulo-servicos" class="titulo">Serviços</h2>
         <p data-convite hidden>Escolha um serviço para agendar.</p>
       </div>
-      <div data-servicos></div>
+      <div data-servicos aria-busy="true"></div>
     </section>
 
     <section class="secao barbeiros" aria-labelledby="titulo-barbeiros">
@@ -101,11 +109,14 @@
         <h2 id="titulo-barbeiros" class="titulo">Barbeiros</h2>
         <p data-legenda hidden>Cada dente do pente vale meia hora. Em dourado, o expediente de cada barbeiro.</p>
       </div>
-      <div data-barbeiros></div>
+      <div data-barbeiros aria-busy="true"></div>
     </section>
 
     <section class="fecho noite" aria-labelledby="titulo-fecho">
-      <img class="fecho-imagem" src="/img/capa.jpg" alt="" width="1920" height="1080" loading="lazy">
+      <picture>
+        <source media="(max-aspect-ratio: 2/3)" srcset="/img/capa-celular.jpg" width="720" height="1080">
+        <img class="fecho-imagem" src="/img/capa.jpg" alt="" width="1920" height="1080" loading="lazy">
+      </picture>
       <div class="fecho-texto">
         <h2 id="titulo-fecho" class="letreiro">Falta só a hora</h2>
         <a class="botao botao-grande" href="/agendar.html">Agendar horário</a>
@@ -113,6 +124,9 @@
     </section>
   <noscript><p class="sem-js">Ative o JavaScript do navegador para ver os horários e agendar.</p></noscript>
   </main>
+
+  <!-- No celular, o botão de agendar fica ao alcance do polegar enquanto o da abertura e o do fim estão fora da tela -->
+  <div class="barra-agendar"><a class="botao botao-grande" href="/agendar.html">Agendar horário</a></div>
 
   <footer class="rodape">
     <a class="marca" href="/" aria-label="{{barbearia}}, página inicial"><img src="/img/marca.svg" alt="" width="32" height="32"><span>{{barbearia}}</span></a>

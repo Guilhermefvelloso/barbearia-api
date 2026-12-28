@@ -1,32 +1,49 @@
-// Um agendamento como o cliente vê: na revisão, na confirmação e em Meu horário.
-import { icone } from './desenhos.js';
+// Um agendamento como o cliente vê: o bilhete da revisão, da confirmação e de Meu horário.
+import { foto } from './desenhos.js';
 import { criar, dataPorExtenso, emTrechos, hora, preco } from './interface.js';
+import { comMaiuscula, juntar } from './regras.js';
 
 /** "Corte + Barba", com o serviço principal primeiro. */
 export const nomesDosServicos = ({ servicoNome, adicionais }) =>
   [servicoNome, ...adicionais.map(({ nome }) => nome)].join(' + ');
 
-/** O preço de cada um só existe na revisão. Depois de agendado, vale o total, mesmo que o cadastro mude. */
-const comDesenho = (nome, desenho, valor) => criar('span', { class: 'com-icone', 'data-mexe': true },
-  icone(desenho), criar('span', {}, valor === undefined ? nome : `${nome}, ${preco(valor)}`));
+/** "Quarta, 30 de dezembro, às 17:00" */
+export const quando = (inicio) => {
+  const dia = dataPorExtenso(inicio.slice(0, 10)).replace('-feira', '');
+  return `${comMaiuscula(dia)}, às ${hora(inicio)}`;
+};
 
-/** Na revisão, `trocar` cria o botão que volta a uma etapa e `contato` traz as linhas de quem vem. */
-export function detalhes(agendado, { trocar, contato = [] } = {}) {
-  const { servicoNome, servicoDesenho, servicoPreco, adicionais, barbeiroNome, inicio } = agendado;
-  const linhas = [
-    ['Serviço', 'servico', comDesenho(servicoNome, servicoDesenho, servicoPreco)],
-    (adicionais.length > 0 || trocar) && ['Adicionais', 'adicionais', adicionais.length
-      ? criar('span', { class: 'varios' }, adicionais.map((outro) => comDesenho(outro.nome, outro.desenho, outro.preco)))
-      : 'Nenhum'],
-    ['Barbeiro', 'barbeiro', barbeiroNome],
-    ['Horário', 'horario', emTrechos(`${dataPorExtenso(inicio.slice(0, 10))}, às ${hora(inicio)}`)],
-    ['Total', null, preco(agendado.preco)],
+/**
+ * O bilhete: de um lado a foto com o nome do serviço e, depois do picote, o que foi marcado. O `titulo` e o `pe`
+ * mudam com a situação: a pergunta e os botões na revisão, o carimbo e o `codigo` depois de agendar.
+ * Na revisão, `trocas` traz os botões que levam a cada etapa, e `contato`, as linhas de quem vem.
+ */
+export function montarBilhete({ agendado, titulo, codigo, pe, contato = [], trocas = {} }) {
+  const { servicoNome, servicoDesenho, adicionais, barbeiroNome, inicio } = agendado;
+  const itens = [
+    ['Quando', emTrechos(quando(inicio)), trocas.quando],
+    ['Barbeiro', barbeiroNome, trocas.barbeiro],
+    (adicionais.length > 0 || trocas.adicionais) && [
+      adicionais.length > 1 ? 'Adicionais' : 'Adicional',
+      juntar(adicionais.map(({ nome }) => nome)) || 'Nenhum',
+      trocas.adicionais,
+    ],
     ...contato,
+  ].filter(Boolean);
+  return [
+    criar('div', { class: 'bilhete-foto noite' },
+      foto(servicoDesenho, 'max(38vw, 45rem)', 'eager'),
+      criar('div', { class: 'bilhete-servico' }, criar('p', {}, servicoNome), trocas.servico)),
+    criar('div', { class: 'bilhete-corpo' },
+      titulo,
+      codigo,
+      criar('dl', { class: 'bilhete-itens' }, itens.map(([rotulo, valor, trocar]) => criar('div', {},
+        criar('dt', {}, rotulo), criar('dd', {}, valor), trocar && criar('dd', { class: 'trocas' }, trocar)))),
+      pe),
   ];
-  return criar('dl', { class: 'revisao' }, linhas.filter(Boolean).map(([rotulo, etapa, valor]) => criar('div', {},
-    criar('dt', {}, rotulo),
-    criar('dd', {}, valor, etapa && trocar?.(etapa, rotulo)))));
 }
+
+export const totalDoBilhete = (rotulo, valor) => criar('p', { class: 'bilhete-total' }, rotulo, ' ', criar('b', {}, preco(valor)));
 
 // ---------- Código ----------
 

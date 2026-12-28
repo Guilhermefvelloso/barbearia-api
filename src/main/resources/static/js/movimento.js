@@ -22,6 +22,38 @@ export function brilhar(titulo, opcoes = {}) {
   });
 }
 
+/** A foto nova aparece por cima da anterior, que só sai no fim. */
+export function trocarFoto(lugar, nova) {
+  const anteriores = [...lugar.children];
+  const limpar = () => anteriores.forEach((anterior) => anterior.remove());
+  lugar.append(nova);
+  if (!anteriores.length || !comMovimento()) {
+    limpar();
+    return;
+  }
+  gsap.fromTo(nova, { opacity: 0, scale: 1.05 },
+    { opacity: 1, scale: 1, duration: 0.5, ease: 'power2.out', clearProps: 'all', onComplete: limpar });
+}
+
+/** O carimbo desce de uma vez e o bilhete acusa a batida. Depois aparece o que ele liberou, se houver. */
+export function carimbar(carimbo, bilhete, depois) {
+  if (!comMovimento()) return;
+  const batida = gsap.timeline()
+    .from(carimbo, { scale: 1.9, rotation: 5, opacity: 0, duration: 0.26, ease: 'power3.in', clearProps: 'all' })
+    .fromTo(bilhete, { y: 5 }, { y: 0, duration: 0.3, ease: 'back.out(4)', clearProps: 'all' });
+  if (depois) batida.from(depois, { y: 14, opacity: 0, duration: 0.3, ease: 'power2.out', clearProps: 'all' }, '<');
+}
+
+/** O valor que mudou entra de baixo, no lugar do anterior. */
+export function mudarValor(alvo, texto) {
+  if (alvo.textContent === texto) return;
+  alvo.textContent = texto;
+  if (comMovimento()) {
+    gsap.fromTo(alvo, { yPercent: 28, opacity: 0 },
+      { yPercent: 0, opacity: 1, duration: 0.26, ease: 'power2.out', overwrite: true, clearProps: 'all' });
+  }
+}
+
 let troca;
 
 /** Troca um painel por outro. `sentido` é 1 para avançar e -1 para voltar. */
@@ -49,8 +81,8 @@ export function trocarPainel(sai, entra, sentido, aoEntrar) {
 // ---------- Listas ----------
 
 const SEM_ALTURA = { height: 0, minHeight: 0, marginTop: 0, marginBottom: 0, paddingTop: 0, paddingBottom: 0 };
-const INTEIRA = { clipPath: 'inset(0% -1rem)' };
-const NO_MEIO = { clipPath: 'inset(50% -1rem)' };
+const INTEIRA = { clipPath: 'inset(0% -2rem)' };
+const NO_MEIO = { clipPath: 'inset(50% -2rem)' };
 
 /** A linha se abre a partir de um corte no meio e empurra as de baixo. */
 function abrir(linha) {

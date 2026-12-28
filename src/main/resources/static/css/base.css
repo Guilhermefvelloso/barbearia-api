@@ -13,6 +13,8 @@
   --laca: #1f1311; /* cartões, painéis e campos */
   --laca-alta: #2b1b18; /* com o mouse em cima */
   --janela: #2b1b18; /* avisos e perguntas, por cima da página */
+  --tira: #1f1311; /* a tira do nome e do preço embaixo das fotos, e a barra do total. É escura nos dois temas. */
+  --fio-do-papel: rgb(201 164 92 / .3); /* o contorno dos bilhetes. No claro, a sombra basta. */
   --camisa: #f2ebe1; /* textos */
   --camisa-suave: #bdaea0;
   --camisa-apagada: #968a7e;
@@ -52,6 +54,8 @@
   --laca: #fff;
   --laca-alta: #f1e8e1;
   --janela: #fff;
+  --tira: #120a09;
+  --fio-do-papel: transparent;
   --camisa: #1d100d;
   --camisa-suave: #5f4a43;
   --camisa-apagada: #756159;
@@ -81,9 +85,11 @@
 
 :root {
   --noite: 18 10 9; /* a cor das sombras em cima de foto e vídeo */
+  --na-foto: #f2ebe1; /* o texto em cima delas */
   --letreiro: "Navalha", "Haettenschweiler", "Impact", sans-serif;
   --texto: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Roboto", sans-serif;
-  --margem: clamp(1.1rem, 4.6vw, 4.75rem);
+  /* Com o celular deitado, desvia da câmera */
+  --margem: max(clamp(1.1rem, 4.6vw, 4.75rem), env(safe-area-inset-left), env(safe-area-inset-right));
   --topo: 4.25rem;
 }
 
@@ -148,8 +154,9 @@ html:not(.entrou) .so-area, .entrou .so-visita { display: none; }
   white-space: nowrap;
 }
 
-/* Troca de página, ligada no <head> de cada uma: a antiga vira imagem e se desfaz por cima da nova.
-   A nova fica de fora da captura (ao-vivo) para já aceitar cliques durante a transição. */
+/* Troca de página: a antiga vira imagem e se desfaz por cima da nova. A nova fica de fora da captura (ao-vivo)
+   para já aceitar cliques durante a transição. */
+@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
 :root { animation: ao-vivo .3s; }
 @keyframes ao-vivo { from, to { view-transition-name: none; } }
 ::view-transition { pointer-events: none; }
@@ -182,6 +189,7 @@ html:not(.entrou) .so-area, .entrou .so-visita { display: none; }
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
+  pointer-events: none; /* a sobra da pintura não cobre o que está perto */
 }
 @media (forced-colors: active) { .brilhando { -webkit-text-fill-color: currentColor; } }
 
@@ -206,8 +214,8 @@ html:not(.entrou) .so-area, .entrou .so-visita { display: none; }
   align-items: center;
   gap: .7rem;
   min-width: 0;
-  margin: -.4rem;
-  padding: .4rem; /* área de toque maior, sem mudar o desenho */
+  margin: -.5rem;
+  padding: .5rem; /* área de toque maior, sem mudar o desenho */
   color: var(--camisa);
   font: 400 2rem/1 var(--letreiro);
   letter-spacing: .02em;
@@ -215,16 +223,18 @@ html:not(.entrou) .so-area, .entrou .so-visita { display: none; }
   text-decoration: none;
 }
 .marca img { flex: none; width: 2rem; height: 2rem; }
-/* No topo, um nome comprido termina em reticências. A folga em cima é para os acentos. */
-.topo .marca span { overflow: hidden; margin-block: -.3em -.1em; padding-block: .3em .1em; text-overflow: ellipsis; white-space: nowrap; }
+/* No topo, o nome só aparece se couber inteiro. Sem lugar, ele passa para uma segunda linha, que fica escondida. */
+.topo .marca { flex-wrap: wrap; align-content: flex-start; row-gap: 1rem; height: 3rem; overflow: hidden; }
+.topo .marca span { white-space: nowrap; }
 
 .menu { flex: none; display: flex; align-items: center; gap: clamp(.9rem, 2.4vw, 2.2rem); }
 .menu :is(a, button):not(.botao) {
-  padding: .6rem 0;
+  padding: .7rem 0;
   border: 0;
   background: none;
   color: var(--camisa);
   text-decoration: none;
+  white-space: nowrap;
   box-shadow: inset 0 -1px 0 transparent;
   cursor: pointer;
   transition: box-shadow .2s;
@@ -234,7 +244,7 @@ html:not(.entrou) .so-area, .entrou .so-visita { display: none; }
 .menu [data-sair] { position: relative; }
 .menu [data-sair]::before { content: ""; position: absolute; inset: 0 -.5rem; }
 /* O sol leva ao tema claro, e a lua, ao escuro. A área de toque é maior que o desenho. */
-.menu button.tema { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-inline: -.6rem; padding: 0; }
+.menu button.tema { flex: none; display: grid; place-items: center; width: 3rem; height: 3rem; margin-inline: -.75rem; padding: 0; }
 .area svg { display: none; }
 :is(.tema, .area) svg { width: 1.5rem; height: 1.5rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 :root:not([data-tema="claro"]) .lua, [data-tema="claro"] .sol { display: none; }
@@ -251,10 +261,10 @@ html:not(.entrou) .so-area, .entrou .so-visita { display: none; }
 }
 .rodape .marca { overflow-wrap: anywhere; }
 .rodape ul { display: flex; flex-wrap: wrap; gap: .3rem 1.8rem; }
-.rodape li a { display: inline-block; padding: .55rem 0; color: var(--camisa-suave); text-decoration: none; }
+.rodape li a { display: inline-block; min-width: 3rem; padding: .7rem 0; color: var(--camisa-suave); text-decoration: none; }
 .contatos { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: .3rem 1.8rem; font-style: normal; overflow-wrap: anywhere; }
 .rodape-nota { flex: 1 0 100%; color: var(--camisa-suave); font-size: .875rem; }
-.contatos a { padding: .55rem 0; color: var(--camisa); text-decoration-color: var(--risco); }
+.contatos a { padding: .7rem 0; color: var(--camisa); text-decoration-color: var(--risco); }
 
 /* Botões */
 .botao {
@@ -262,7 +272,7 @@ html:not(.entrou) .so-area, .entrou .so-visita { display: none; }
   align-items: center;
   justify-content: center;
   gap: .3em;
-  min-height: 2.9rem;
+  min-height: 3rem;
   padding: .6rem 1.35rem;
   border: 0;
   border-radius: 2px;
@@ -281,7 +291,7 @@ html:not(.entrou) .so-area, .entrou .so-visita { display: none; }
 .botao[disabled] { background: var(--laca-alta); color: var(--camisa-suave); cursor: progress; }
 
 .botao-texto {
-  min-height: 2.75rem;
+  min-height: 3rem;
   padding: .5rem .2rem;
   border: 0;
   background: none;
@@ -353,7 +363,7 @@ html:not(.entrou) .so-area, .entrou .so-visita { display: none; }
 @keyframes subir { to { transform: translateY(-20px); } }
 
 /* Pente: cada dente vale meia hora */
-.pente { display: block; }
+.pente { display: block; container-type: inline-size; }
 .pente-dentes {
   display: flex;
   align-items: flex-start;
@@ -382,7 +392,9 @@ html:not(.entrou) .so-area, .entrou .so-visita { display: none; }
   transform-origin: 50% 0;
 }
 .pente-dentes i.ativo::after { transform: none; }
-.pente-horas { position: relative; display: block; height: 1.4rem; margin-top: .35rem; color: var(--camisa-suave); font-size: .8125rem; }
+.pente-horas { position: relative; display: block; height: 1.4rem; margin-top: .35rem; color: var(--camisa-suave); font-size: .875rem; }
+/* Sem largura para todas as horas, ficam só as que caem no intervalo */
+@container (max-width: 30rem) { .pente-horas .extra { display: none; } }
 .pente-horas span { position: absolute; transform: translateX(-50%); font-variant-numeric: tabular-nums; }
 .pente-horas span:first-child { transform: none; margin-left: -1.5px; }
 .pente-horas span:last-child { transform: translateX(-100%); margin-left: 1.5px; }
@@ -418,9 +430,10 @@ html:not(.entrou) .so-area, .entrou .so-visita { display: none; }
 }
 .aviso {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  justify-content: flex-end;
+  gap: 0 1rem;
   padding: .8rem .6rem .8rem 1.1rem;
   background: var(--janela);
   box-shadow: inset 3px 0 0 var(--latao), 0 10px 30px var(--sombra);
@@ -428,6 +441,7 @@ html:not(.entrou) .so-area, .entrou .so-visita { display: none; }
 }
 .aviso-erro { box-shadow: inset 3px 0 0 var(--erro), 0 10px 30px var(--sombra); }
 .aviso p { flex: 1; overflow-wrap: anywhere; }
+.aviso:has(.botao-texto + .botao-texto) p { flex-basis: 100%; }
 .aviso .botao-texto { flex: none; padding-inline: .7rem; }
 .aviso .botao-texto + .botao-texto { margin-left: -1rem; }
 
@@ -463,43 +477,33 @@ html:has(.dialogo[open]) { background: var(--fundo-velado); }
 
 /* Entre o celular e o computador, o botão encurta para o nome da barbearia caber inteiro */
 @media (max-width: 52rem) { .so-largo { display: none; } }
-@media (max-width: 47rem) { .topo .marca span { display: none; } }
 
 @media (max-width: 44rem) {
-  .topo .marca { flex: none; }
-  .menu { gap: 1.05rem; }
-  .menu .botao { min-height: 2.75rem; padding-inline: 1rem; }
+  .menu { gap: 1.2rem; }
+  .menu .botao { padding-inline: 1rem; }
   .pente-dentes { height: 3rem; }
   .desenho { width: 6rem; }
-  .pente-horas .extra { display: none; }
   .dialogo-acoes .botao { flex: 1 1 100%; }
   .rodape ul { display: grid; grid-template-columns: auto auto; gap: 0 2.5rem; }
 }
 
-/* Sem lugar para o texto, a área da barbearia vira o desenho de uma pessoa. O nome continua para os leitores de tela. */
+/* No celular, o menu cabe numa linha, com espaço para o dedo em cada item. O botão de agendar sai do topo:
+   cada página o mostra no conteúdo, mais perto do polegar. */
 @media (max-width: 34rem) {
-  .area { flex: none; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; margin-inline: -.6rem; }
+  .topo { gap: .5rem; }
+  .topo .marca { column-gap: .5rem; font-size: 1.5rem; }
+  .topo .marca span { padding-right: 1rem; }
+  .menu { gap: 0; margin-right: -.75rem; }
+  .menu .botao { display: none; }
+  .menu :is(a, button):not(.botao, .tema) { min-width: 3rem; padding-inline: .5rem; text-align: center; }
+  .menu button.tema { margin: 0; }
+  .menu [data-sair]::before { display: none; }
+  /* A área da barbearia vira o desenho de uma pessoa. O nome continua para os leitores de tela. */
+  .area { flex: none; display: grid; place-items: center; width: 3rem; height: 3rem; }
   .area svg { display: block; }
   .area span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 }
-/* Quem entrou tem mais links: eles ganham uma linha só deles, com o Sair à vista em todas as páginas */
-@media (max-width: 28rem) {
-  .entrou { --topo: 7.1rem; }
-  .entrou .topo { flex-wrap: wrap; align-content: center; gap: 0 1.05rem; padding-block: .5rem 0; }
-  .entrou .topo::after { content: ""; order: 1; flex: 0 0 100%; height: 1px; margin-top: .5rem; background: var(--risco); }
-  .entrou .menu { display: contents; }
-  .entrou .topo .marca { margin-right: auto; }
-  .entrou .menu .so-area { order: 2; flex: 1 1 0; min-height: 2.9rem; text-align: center; }
-}
-@media (max-width: 26rem) {
-  .topo, .menu { gap: .85rem; }
-  .menu .botao { padding-inline: .9rem; }
-}
-@media (max-width: 22rem) {
-  .topo, .menu { gap: .5rem; }
-  .menu { font-size: 1rem; }
-  .menu .botao { padding-inline: .6rem; }
-}
+@media (max-width: 22rem) { .menu :is(a, button):not(.botao, .tema) { padding-inline: .3rem; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after, *::backdrop {

@@ -2,15 +2,15 @@ import { api } from './api.js';
 import { icone } from './desenhos.js';
 import { nomesDosServicos } from './horario.js';
 import {
-  aoVoltar, atualizarPente, avisar, botao, carregar, confirmar, criar, dataExiste, dataPorExtenso, emMinutos, emTrechos, hoje, hora,
-  link, listaVazia, mostrarConteudo, pente, preco, retirar, somarDias, telefone,
+  agora, aoVoltar, atualizarPente, avisar, botao, carregar, confirmar, contatoDe, criar, dataExiste, dataPorExtenso, emMinutos,
+  emTrechos, hoje, hora, link, listaVazia, mostrarConteudo, pente, preco, retirar, somarDias,
 } from './interface.js';
 import { atualizarLinhas, comMovimento, fechar, substituir } from './movimento.js';
-import { usaODente } from './regras.js';
+import { somar, usaODente } from './regras.js';
 import { aoMudarSom, somBloqueado, somLigado, tocar, trocarSom } from './som.js';
 
 const INTERVALO = 10000;
-const PERIODOS = [['hoje', 'Hoje'], ['amanha', 'Amanhã'], ['semana', 'Próximos 7 dias']];
+const PERIODOS = [['hoje', 'Hoje'], ['amanha', 'Amanhã'], ['semana', 'Próximos 7\u00a0dias']];
 
 const achar = (seletor) => document.querySelector(seletor);
 const lista = achar('[data-agenda]');
@@ -53,7 +53,7 @@ function comecar() {
     manter: Boolean(naTela),
     buscar: buscarBarbeiros,
     mostrar() {
-      achar('.filtros').hidden = !todos().length;
+      ['.filtros', '.novidades'].forEach((parte) => { achar(parte).hidden = !todos().length; });
       if (!todos().length) {
         mostrarConteudo(lista, listaVazia('jaleco', 'Nenhum barbeiro cadastrado ainda.', link('Cadastrar barbeiro', '/cadastros.html')));
         return;
@@ -75,9 +75,8 @@ const acharBarbeiro = (procurado) => todos().find(({ id }) => id === procurado);
 
 /** O primeiro e o último dia. Calculado na hora, para "Hoje" continuar certo depois da meia-noite. */
 function dias() {
-  const agora = hoje();
-  if (periodo === 'semana') return [agora, somarDias(agora, 6)];
-  const dia = periodo === 'hoje' ? agora : periodo === 'amanha' ? somarDias(agora, 1) : data;
+  if (periodo === 'semana') return [hoje(), somarDias(hoje(), 6)];
+  const dia = periodo === 'hoje' ? hoje() : periodo === 'amanha' ? somarDias(hoje(), 1) : data;
   return [dia, dia];
 }
 
@@ -113,9 +112,11 @@ function mostrarFiltros() {
     periodo = escolhido;
   });
   // Quem foi desativado só aparece enquanto tiver agendamento nos dias mostrados
-  const comHorario = desativados.filter(({ id }) => id === barbeiroId || desativadosComHorario.includes(id));
+  const mostrados = [...barbeiros, ...desativados.filter(({ id }) => id === barbeiroId || desativadosComHorario.includes(id))];
+  // Com um barbeiro só, não há o que escolher
+  achar('[data-quem]').hidden = mostrados.length < 2;
   escolhas(achar('[data-barbeiros]'), 'barbeiro',
-    [[null, 'Todos'], ...[...barbeiros, ...comHorario].map(({ id, nome }) => [id, nome])], barbeiroId, (escolhido) => {
+    [[null, 'Todos'], ...mostrados.map(({ id, nome }) => [id, nome])], barbeiroId, (escolhido) => {
       barbeiroId = escolhido;
     });
   const [primeiro, ultimo] = dias();
@@ -193,6 +194,7 @@ function mostrarAgenda({ total, valorPrevisto, agendamentos, proximos }) {
     trocar(lista, criar('div', { class: 'dias entra' }, secoes));
   }
   destacarNovos();
+  destacarAgora();
 }
 
 function mostrarTotais(total, valor) {
@@ -203,10 +205,11 @@ function mostrarTotais(total, valor) {
     criar('span', {}, criar('b', {}, preco(valor)), ' previstos'));
 }
 
-/** "Hoje, sexta-feira, 15 de janeiro" */
+/** O que vai em destaque e o resto: "Hoje" e "sexta-feira, 15 de janeiro", ou "sábado" e "16 de janeiro". */
 function nomeDoDia(dia) {
-  const perto = dia === hoje() ? 'Hoje, ' : dia === somarDias(hoje(), 1) ? 'Amanhã, ' : '';
-  return `${perto}${dataPorExtenso(dia)}`;
+  const extenso = dataPorExtenso(dia);
+  const perto = dia === hoje() ? 'Hoje' : dia === somarDias(hoje(), 1) && 'Amanhã';
+  return perto ? [perto, extenso] : extenso.split(/, (.*)/, 2);
 }
 
 function agendaVazia({ total, primeiro: proximo }) {
@@ -248,12 +251,16 @@ function atualizarVazia(atual, nova) {
 }
 
 function secaoDoDia([dia, agendados]) {
-  const nome = nomeDoDia(dia);
+  const [destaque, resto] = nomeDoDia(dia);
   const [primeiro, ultimo] = dias();
-  return criar('section', { class: 'dia', 'data-id': dia, 'data-versao': nome },
-    criar('h2', { class: 'dia-atual' }, emTrechos(nome)),
+  const umDiaSo = primeiro === ultimo;
+  return criar('section', { class: 'dia', 'data-id': dia, 'data-versao': `${destaque} ${resto}` },
+    criar('div', { class: 'dia-topo' },
+      criar('h2', {}, criar('b', {}, destaque), ' ', criar('span', {}, emTrechos(resto))),
+      // Num dia só, estes números já estão no alto da página
+      !umDiaSo && criar('p', { 'data-soma': true }, `${agendados.length} ${agendados.length === 1 ? 'agendamento' : 'agendamentos'}, ${preco(somar(agendados))}`)),
     // Num dia só, o pente mostra os horários ocupados. Com vários dias, ele empurraria a lista para baixo.
-    primeiro === ultimo && penteDoDia(agendados),
+    umDiaSo && penteDoDia(agendados),
     criar('ul', { class: 'agendados' }, agendados.map(linha)));
 }
 
@@ -263,6 +270,8 @@ function atualizarDia(atual, nova) {
   if (!dia) return;
   const novoPente = nova.querySelector('.pente');
   if (novoPente) atualizarPente(dia.querySelector('.pente'), novoPente);
+  const soma = dia.querySelector('[data-soma]');
+  if (soma) soma.textContent = nova.querySelector('[data-soma]').textContent;
   atualizarLinhas(dia.querySelector('.agendados'), [...nova.querySelectorAll('.agendado')]);
 }
 
@@ -287,6 +296,8 @@ function realcar({ inicio, fim }, ligar) {
 const linha = (agendado) => criar('li', {
   class: 'agendado',
   'data-id': agendado.id,
+  'data-inicio': agendado.inicio,
+  'data-fim': agendado.fim,
   'data-versao': JSON.stringify(agendado),
   'data-mexe': true,
   onpointerenter: () => realcar(agendado, true),
@@ -294,19 +305,19 @@ const linha = (agendado) => criar('li', {
   onfocusin: () => realcar(agendado, true),
   onfocusout: () => realcar(agendado, false),
 },
-  criar('span', { class: 'agendado-hora' }, criar('b', {}, hora(agendado.inicio)), `até ${hora(agendado.fim)}`),
+  criar('span', { class: 'agendado-hora' }, criar('b', {}, hora(agendado.inicio)), ` até ${hora(agendado.fim)}`),
   criar('div', { class: 'agendado-cliente' },
     criar('b', {}, agendado.clienteNome),
-    criar('span', { class: 'agendado-novo', hidden: true }, 'Novo'),
-    criar('a', { href: `tel:+55${agendado.clienteTelefone}`, 'aria-label': `Ligar para ${agendado.clienteNome}, ${telefone(agendado.clienteTelefone)}` },
-      telefone(agendado.clienteTelefone))),
+    criar('span', { class: 'agendado-marca', hidden: true }),
+    criar('span', { class: 'agendado-marca agendado-novo', hidden: true }, 'Novo')),
   criar('div', { class: 'agendado-servico com-icone' },
     icone(agendado.servicoDesenho),
-    criar('span', {}, nomesDosServicos(agendado), criar('small', {}, `com ${agendado.barbeiroNome}`))),
+    criar('span', {}, nomesDosServicos(agendado), todos().length > 1 && [' ', criar('small', {}, `com ${agendado.barbeiroNome}`)])),
   criar('span', { class: 'agendado-preco' }, preco(agendado.preco)),
+  contatoDe(agendado.clienteNome, agendado.clienteTelefone),
   criar('button', {
     type: 'button',
-    class: 'botao botao-contorno',
+    class: 'botao-texto',
     'aria-label': `Cancelar ${agendado.clienteNome} às ${hora(agendado.inicio)}`,
     onclick: ({ target }) => cancelar(agendado, target.closest('li')),
   }, 'Cancelar'));
@@ -336,6 +347,23 @@ async function cancelar(agendado, linhaDele) {
   abrir();
 }
 
+/** Em hoje, mostra quem está na cadeira e quem é o próximo, e apaga um pouco o que já passou. */
+function destacarAgora() {
+  const momento = agora();
+  let faltaOProximo = true;
+  lista.querySelectorAll(`.agendado[data-inicio^="${hoje()}"]:not(.saiu)`).forEach((agendado) => {
+    const passou = agendado.dataset.fim.slice(0, 16) <= momento;
+    const atendendo = !passou && agendado.dataset.inicio.slice(0, 16) <= momento;
+    const proximo = !passou && !atendendo && faltaOProximo;
+    if (proximo) faltaOProximo = false;
+    agendado.classList.toggle('passou', passou);
+    agendado.classList.toggle('agora', atendendo);
+    const marca = agendado.querySelector('.agendado-marca');
+    marca.hidden = !atendendo && !proximo;
+    marca.textContent = atendendo ? 'Agora' : proximo ? 'Próximo' : '';
+  });
+}
+
 // ---------- Novidades ----------
 
 // Os que chegaram com a página aberta e ainda não foram marcados como vistos
@@ -361,9 +389,9 @@ async function buscarNovidades() {
     if (minhaVez === vez && !cancelando && pronta) mostrarAgenda(agenda);
     destacarNovos();
     anunciar(chegaram);
-    mostrarSituacao(true);
+    achar('[data-falha]').hidden = true;
   } catch {
-    mostrarSituacao(false);
+    achar('[data-falha]').hidden = false;
   } finally {
     buscando = false;
     proximaBusca = setTimeout(buscarNovidades, INTERVALO);
@@ -438,13 +466,6 @@ achar('[data-vistos]').addEventListener('click', () => {
   // O botão clicado some
   titulo.focus({ preventScroll: true });
 });
-
-function mostrarSituacao(certo) {
-  const aoVivo = achar('[data-ao-vivo]');
-  const texto = certo ? 'Novos agendamentos aparecem aqui sozinhos.' : 'O servidor não respondeu, e a lista pode estar desatualizada. Tentando de novo a cada 10 segundos.';
-  aoVivo.classList.toggle('falhou', !certo);
-  if (aoVivo.textContent !== texto) aoVivo.textContent = texto;
-}
 
 // Quem volta para a aba encontra tudo atualizado, porque ao fundo o navegador espaça as buscas
 document.addEventListener('visibilitychange', () => {

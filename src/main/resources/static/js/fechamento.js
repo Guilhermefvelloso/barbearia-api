@@ -2,7 +2,8 @@
 import { api } from './api.js';
 import { nomesDosServicos } from './horario.js';
 import {
-  avisar, carregar, criar, dataPorExtenso, emTrechos, hoje, hora, link, mostrarErros, mostrarEstado, ocupar, retirar, telefone,
+  avisar, carregar, contatoDe, criar, dataPorExtenso, emTrechos, guardarFormulario, hoje, hora, link, mostrarErros, mostrarEstado,
+  ocupar, retirar,
 } from './interface.js';
 import { atualizarLinhas, comMovimento, fechar } from './movimento.js';
 import { comMaiuscula } from './regras.js';
@@ -15,6 +16,7 @@ const estado = secao.querySelector('[data-estado]');
 const lista = secao.querySelector('ul');
 const vazia = secao.querySelector('[data-vazia]');
 const afetados = secao.querySelector('[data-afetados]');
+const { concluir } = guardarFormulario(formulario);
 
 const COM_ANO = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
 const nomeDaData = (data) => comMaiuscula(dataPorExtenso(data, COM_ANO));
@@ -68,12 +70,12 @@ function linhaDaData(fechada) {
     criar('div', { class: 'cadastrado-dados' },
       criar('b', {}, emTrechos(nomeDaData(data))),
       criar('span', {}, `${nomeDe(barbeiroNome)}${motivo ? `: ${motivo}` : ''}`)),
-    criar('div', { class: 'cadastrado-acoes' }, criar('button', {
+    criar('button', {
       type: 'button',
-      class: 'botao botao-contorno',
+      class: 'botao-texto',
       'aria-label': `Remover ${nomeDaData(data)}, ${nomeDe(barbeiroNome)}`,
       onclick: ({ target }) => reabrir(fechada, target.closest('li')),
-    }, 'Remover')));
+    }, 'Remover'));
 }
 
 formulario.addEventListener('submit', (evento) => {
@@ -91,7 +93,7 @@ formulario.addEventListener('submit', (evento) => {
   ocupar(formulario.querySelector('[type="submit"]'), 'Fechando…', async () => {
     try {
       await fecharData(dados);
-      formulario.reset();
+      concluir();
     } catch (falha) {
       if (!mostrarErros(formulario, falha.campos)) mostrarEstado(aviso, 'erro', falha.message);
     }
@@ -147,7 +149,7 @@ function linhaDoAfetado(agendado) {
     criar('div', {},
       criar('b', {}, emTrechos(`${nomeDaData(data)}, às ${hora(inicio)}`)),
       criar('span', {}, `${clienteNome}, ${nomesDosServicos(agendado)} com ${barbeiroNome}`),
-      criar('a', { href: `tel:+55${clienteTelefone}`, 'aria-label': `Ligar para ${clienteNome}, ${telefone(clienteTelefone)}` }, telefone(clienteTelefone))),
+      contatoDe(clienteNome, clienteTelefone)),
     link('Ver na Agenda', `/agenda.html?${new URLSearchParams({ data, barbeiro: barbeiroId })}`));
 }
 

@@ -1,12 +1,23 @@
-/* Cortina: a tela é cortada ao meio e se abre */
+/* Cortina: a tela é cortada ao meio e se abre. Não depende do JavaScript, para nunca prender a página fechada. */
 .cortina { display: none; position: fixed; inset: 0; z-index: 40; pointer-events: none; }
-/* Se o script falhar, ela sai sozinha */
-.com-cortina .cortina { display: block; animation: sumir 0s linear 4s forwards; }
-.cortina i { position: absolute; inset: 0 0 auto; height: 50.2%; background: var(--fundo); }
-.cortina i + i { inset: auto 0 0; }
-.cortina b { position: absolute; inset: calc(50% - 1px) 0 auto; height: 2px; background: linear-gradient(90deg, transparent, var(--latao) 20%, var(--dourado) 50%, var(--latao) 80%, transparent); transform: scaleX(0); }
+.com-cortina .cortina { display: block; animation: cortina-some 0s 1.3s forwards; }
+.cortina i { --para: -101%; position: absolute; inset: 0 0 auto; height: 50.2%; background: var(--fundo); animation: cortina-abre .8s cubic-bezier(.87, 0, .13, 1) .4s forwards; }
+.cortina i + i { --para: 101%; inset: auto 0 0; }
+.cortina b {
+  position: absolute;
+  inset: calc(50% - 1px) 0 auto;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--latao) 20%, var(--dourado) 50%, var(--latao) 80%, transparent);
+  transform: scaleX(0);
+  animation: cortina-risca .4s cubic-bezier(.87, 0, .13, 1) forwards, cortina-apaga .3s .7s forwards;
+}
+.com-cortina .abertura-filme :is(img, video) { animation: acomodar 2s cubic-bezier(.16, 1, .3, 1) .5s backwards; }
 
-@keyframes sumir { to { visibility: hidden; } }
+@keyframes cortina-some { to { visibility: hidden; } }
+@keyframes cortina-abre { to { transform: translateY(var(--para)); } }
+@keyframes cortina-risca { to { transform: scaleX(1); } }
+@keyframes cortina-apaga { to { opacity: 0; } }
+@keyframes acomodar { from { scale: 1.16; } }
 
 .abertura {
   position: relative;
@@ -48,13 +59,13 @@
 .abertura h1 { max-width: 4.36em; font-size: min(calc((95vw - 2 * var(--margem) - 18rem) / 4.3), 27svh); }
 .abertura-acao { display: grid; justify-items: start; gap: 1.3rem; padding-bottom: .4rem; font-size: 1.25rem; line-height: 1.45; text-wrap: balance; }
 
-.ja-agendou { margin: -.35rem 0; padding: .65rem 0; color: var(--camisa); font-size: 1.0625rem; text-decoration-color: var(--latao); }
+.ja-agendou { margin: -.45rem 0; padding: .75rem 0; color: var(--camisa); font-size: 1.0625rem; text-decoration-color: var(--latao); }
 
 .filme-controle {
   position: absolute;
   inset: calc(var(--topo) + .5rem) var(--margem) auto auto;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: 3rem;
+  height: 3rem;
   border: 0;
   border-radius: 50%;
   background: rgb(var(--noite) / .62);
@@ -74,8 +85,25 @@
   clip-path: polygon(0 0, 100% 50%, 0 100%);
 }
 
-/* Seções */
-.secao { padding: clamp(3rem, 6vw, 5.5rem) var(--margem) 0; }
+/* Seções: o mesmo respiro antes de cada uma */
+main { --respiro: clamp(3.75rem, 8vw, 7.5rem); }
+.secao { padding: var(--respiro) var(--margem) 0; }
+/* Enquanto os cadastros não chegam, o lugar deles fica guardado, para a página não pular */
+.servicos:has([aria-busy="true"]) { min-height: min(324vw, 74rem); }
+.barbeiros:has([aria-busy="true"]) { min-height: 38rem; }
+
+/* O filme termina num pente, com um dente comprido a cada quatro. Ele aponta para o que vem embaixo. */
+.servicos { position: relative; }
+.servicos::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1.75rem;
+  background:
+    linear-gradient(var(--latao) 0 0) 0 0 / 100% 5px no-repeat,
+    repeating-linear-gradient(90deg, var(--latao) 0 3px, transparent 3px 48px) 0 0 / 100% 100%,
+    repeating-linear-gradient(90deg, var(--latao) 0 3px, transparent 3px 12px) 0 0 / 100% 64% no-repeat;
+}
 
 /* Seção sem cadastros: título de um lado, aviso do outro, nas mesmas colunas */
 .secao:has(.estado-vazio) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: .4rem clamp(2rem, 4vw, 4rem); align-items: center; }
@@ -154,18 +182,43 @@
   .placa-agendar { margin-left: 0; }
 }
 
-.barbeiros-topo { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .5rem 3rem; margin-bottom: 1.6rem; }
+/* Barbeiros, no papel do bilhete: um só ganha a foto, dois ficam lado a lado e, a partir de três, um embaixo do outro,
+   com os pentes na mesma régua de horas. O cartão inteiro leva ao agendamento com aquele barbeiro. */
+.barbeiros-topo { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0 3rem; margin-bottom: 1.4rem; }
 .barbeiros-topo p { max-width: 24rem; padding-bottom: 1.2rem; color: var(--camisa-suave); }
-.barbeiro {
-  display: grid;
-  grid-template-columns: minmax(13rem, 1.3fr) minmax(0, 3fr) auto;
-  align-items: end;
-  gap: 1.2rem clamp(1.5rem, 4vw, 4rem);
-  padding: 2.2rem 0 1.9rem;
-  border-top: 1px solid var(--risco);
-}
-.barbeiro h3 { font: 400 clamp(3.2rem, 5.4vw, 4.8rem)/1.08 var(--letreiro); text-transform: uppercase; overflow-wrap: anywhere; }
+.barbeiros .papel { background: var(--laca); box-shadow: 0 0 0 1px var(--fio-do-papel), 0 1.1rem 3.4rem var(--sombra); }
+.barbeiro { position: relative; container-type: inline-size; }
+.barbeiro .botao::after { content: ""; position: absolute; inset: 0; }
+.barbeiro h3 { font: 400 var(--nome)/1 var(--letreiro); text-transform: uppercase; overflow-wrap: anywhere; }
 .barbeiro p { color: var(--camisa-suave); }
+
+[data-quantos="varios"] .barbeiro-dados { --nome: clamp(3rem, 4.6vw, 4.4rem); grid-template-columns: minmax(13rem, 1.25fr) minmax(0, 3fr) auto; align-items: center; gap: 1rem clamp(1.5rem, 4vw, 4rem); }
+[data-quantos="varios"] .barbeiro + .barbeiro { border-top: 1px solid var(--risco); }
+.barbeiro-dados { display: grid; padding: clamp(1.4rem, 2.4vw, 2.2rem) clamp(1.25rem, 3vw, 2.8rem); }
+
+[data-quantos="dois"] ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1rem, 2vw, 1.75rem); }
+/* A sombra só para baixo, para a de um não escurecer o outro */
+[data-quantos="dois"] .barbeiro { display: grid; box-shadow: 0 0 0 1px var(--fio-do-papel), 0 1.8rem 2rem -1.2rem var(--sombra); }
+[data-quantos="dois"] .barbeiro-dados { --nome: clamp(3.4rem, 6.4vw, 5.6rem); grid-template-rows: 1fr auto auto; gap: 1.8rem; padding-block: 2.2rem; }
+[data-quantos="dois"] .botao { justify-self: start; }
+
+/* Um só: a foto de um lado e, depois do picote, quem corta e quando */
+.barbeiro-unico { display: grid; grid-template-columns: 41fr 59fr; }
+.barbeiro-foto { position: relative; display: grid; align-items: end; overflow: hidden; background: rgb(var(--noite)); }
+.barbeiro-foto .foto { position: absolute; inset: 0; }
+.barbeiro-foto::after { content: ""; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, rgb(var(--noite) / .9)); }
+.barbeiro-foto .barbeiros-topo { z-index: 1; margin: 0; padding: 0 clamp(1.25rem, 3vw, 2.8rem) clamp(.4rem, 1.2vw, 1rem); color: var(--na-foto); }
+.barbeiro-foto .titulo { font-size: clamp(3.4rem, 7vw, 6.4rem); }
+.barbeiro-unico ul { display: grid; border-left: 3px dashed var(--chapa); }
+.barbeiro-unico .barbeiro { display: grid; }
+.barbeiro-unico .barbeiro-dados {
+  --nome: clamp(4rem, min(9.6vw, (100cqi - 5.6rem) / (var(--letras) * .39)), 9.5rem);
+  align-content: center;
+  gap: clamp(1.4rem, 2.6vw, 2.4rem);
+  padding: clamp(2rem, 4.4vw, 4rem) clamp(1.25rem, 4vw, 3.5rem);
+}
+.barbeiro-unico p { font-size: 1.1875rem; }
+.barbeiro-unico .botao { justify-self: start; }
 
 /* Fecho */
 .fecho {
@@ -173,7 +226,7 @@
   display: grid;
   place-items: center;
   min-height: 74svh;
-  margin-top: clamp(2.5rem, 4vw, 3.5rem);
+  margin-top: var(--respiro);
   padding: 4rem var(--margem);
   overflow: hidden;
   clip-path: inset(1px 0); /* a foto se move em camada própria e vazava uma linha fina na borda */
@@ -193,6 +246,24 @@
 
 .sem-js { padding: 2rem var(--margem); }
 
+/* No celular, o botão de agendar acompanha a tela, no mesmo lugar do Continuar */
+.barra-agendar { display: none; }
+@media (max-width: 34rem) {
+  .barra-agendar {
+    display: grid;
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 15;
+    padding: .75rem var(--margem) max(.75rem, env(safe-area-inset-bottom) + .25rem);
+    border-top: 3px dashed var(--chapa);
+    background: var(--tira);
+    visibility: hidden;
+    transform: translateY(100%);
+    transition: transform .26s cubic-bezier(.2, .7, .3, 1), visibility 0s .26s;
+  }
+  .barra-agendar.a-mostra { visibility: visible; transform: none; transition-delay: 0s; }
+}
+
 @media (max-width: 80rem) {
   .servicos { --colunas: var(--media); }
   .parede li { grid-area: var(--em-media); }
@@ -204,8 +275,8 @@
   .servicos { --colunas: 2; }
   .parede li { grid-area: var(--em-2); }
   .secao:has(.estado-vazio) { grid-template-columns: minmax(0, 1fr); }
-  .barbeiro { grid-template-columns: minmax(0, 1fr) auto; }
-  .barbeiro .pente { grid-column: 1 / -1; grid-row: 2; }
+  [data-quantos="varios"] .barbeiro-dados { grid-template-columns: minmax(0, 1fr) auto; gap: 1.1rem 1rem; }
+  [data-quantos="varios"] .pente { grid-column: 1 / -1; grid-row: 2; }
 }
 
 /* Texto e botão embaixo do título, menos no celular deitado, que não tem altura para isso */
@@ -215,9 +286,11 @@
 }
 
 @media (max-width: 44rem) {
-  .abertura-texto { grid-template-columns: minmax(0, 1fr); }
-  .abertura h1 { max-width: 2.95em; font-size: min(calc((100vw - 2 * var(--margem)) / 2.86), 20svh); }
-  .abertura-acao { font-size: 1.125rem; }
+  /* O botão e o começo do pente cabem na primeira tela, mesmo com as barras do navegador à mostra */
+  .abertura { min-height: calc(100svh - 1.75rem); }
+  .abertura-texto { --acima: calc(var(--topo) + 1rem); grid-template-columns: minmax(0, 1fr); gap: min(1.6rem, 3svh); padding-bottom: min(2rem, 3.4svh); }
+  .abertura h1 { max-width: 2.95em; font-size: min(calc((100vw - 2 * var(--margem)) / 2.86), 16.5svh); text-wrap: balance; }
+  .abertura-acao { gap: min(1.1rem, 2svh); padding: 0; font-size: 1.125rem; }
   .abertura-acao .botao, .fecho .botao { width: 100%; }
   .abertura-sombra {
     background: linear-gradient(to top, var(--fundo) 4%, rgb(var(--noite) / .84) 38%, rgb(var(--noite) / .56) 66%, rgb(var(--noite) / .38) 82%, rgb(var(--noite) / .7) 100%);
@@ -227,13 +300,33 @@
   .servicos:has(.parede) .servicos-topo { grid-area: auto / 1 / auto / -1; gap: .2rem; padding-bottom: 1rem; }
   .parede li { grid-area: auto; aspect-ratio: 3 / 4; }
   .parede .linha-inteira { grid-column: 1 / -1; aspect-ratio: 6 / 5; }
-  .barbeiro { padding: 1.7rem 0 1.4rem; }
+  /* Cada barbeiro num cartão, como na pergunta "Com quem?" do agendamento */
+  .barbeiros-topo { margin-bottom: 1rem; }
+  .barbeiros-topo p { padding-bottom: .4rem; }
+  [data-quantos="varios"] .papel { background: none; box-shadow: none; }
+  [data-quantos="dois"] ul { grid-template-columns: minmax(0, 1fr); }
+  :is([data-quantos="dois"], [data-quantos="varios"]) ul { display: grid; gap: .875rem; }
+  :is([data-quantos="dois"], [data-quantos="varios"]) .barbeiro { border: 0; background: var(--laca); box-shadow: 0 0 0 1px var(--dente); }
+  :is([data-quantos="dois"], [data-quantos="varios"]) .barbeiro-dados { --nome: clamp(2.4rem, 11vw, 3.4rem); grid-template: auto auto / minmax(0, 1fr) auto; align-items: center; gap: .9rem 1rem; padding: 1.1rem 1.25rem .75rem; }
+  .barbeiros .pente { grid-area: 2 / 1 / 3 / -1; }
+  .barbeiro-unico { grid-template-columns: minmax(0, 1fr); }
+  .barbeiro-foto { height: clamp(9.5rem, 26svh, 15rem); }
+  .barbeiro-unico ul { border-top: 3px dashed var(--chapa); border-left: 0; }
+  .barbeiro-unico .barbeiro-dados { padding: 1.5rem 1.25rem 1.25rem; }
+  .barbeiro-unico .pente { grid-area: auto; }
+  .barbeiro-unico .botao { justify-self: stretch; padding-inline: 1rem; }
   .fecho { min-height: 64svh; }
   .fecho h2 { max-width: 2.9em; font-size: min(calc((100vw - 2 * var(--margem)) / 2.55), 24svh); }
   .fecho-texto { width: 100%; }
 }
+@media (max-width: 22rem) {
+  :is([data-quantos="dois"], [data-quantos="varios"]) .barbeiro-dados { column-gap: .6rem; padding-inline: 1rem; }
+  :is([data-quantos="dois"], [data-quantos="varios"]) .botao { padding-inline: 1rem; }
+}
 
 @media (hover: hover) {
+  .barbeiro { transition: background-color .15s; }
+  :is([data-quantos="dois"], [data-quantos="varios"]) .barbeiro:hover { background: var(--laca-alta); }
   .placa-agendar { transition: text-decoration-color .2s; }
   .placa:hover .placa-agendar { text-decoration-color: currentColor; }
   .placa:hover::before { opacity: 1; }

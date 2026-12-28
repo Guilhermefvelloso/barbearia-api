@@ -27,7 +27,7 @@ async function pedir(metodo, caminho, dados) {
         ...(metodo !== 'GET' && { 'X-XSRF-TOKEN': token() }),
       },
       body: json ? JSON.stringify(dados) : dados,
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout?.(15000), // um iPhone antigo não tem este limite, e segue sem ele
     });
     texto = await resposta.text(); // a conexão também pode cair no meio da resposta
   } catch {

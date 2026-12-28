@@ -66,6 +66,9 @@ class AgendamentoServiceTest {
     private final Servico luzes = new Servico("Luzes", 90, new BigDecimal("150.00"), Desenho.LUZES);
     /** O nome não diz o que ele inclui. Quem diz é o tipo. */
     private final Servico combo = new Servico("Combo", 40, new BigDecimal("70.00"), Desenho.CORTE_E_BARBA);
+    private final Servico nevou = new Servico("Nevou", 120, new BigDecimal("180.00"), Desenho.NEVOU);
+    private final Servico infantil = new Servico("Corte infantil", 30, new BigDecimal("40.00"), Desenho.CORTE);
+    private final Servico sobrancelha = new Servico("Sobrancelha", 10, new BigDecimal("15.00"), Desenho.SOBRANCELHA);
 
     @BeforeEach
     void prepararCadastros() {
@@ -75,6 +78,9 @@ class AgendamentoServiceTest {
         when(servicoService.encontrar(2L)).thenReturn(barba);
         when(servicoService.encontrar(3L)).thenReturn(luzes);
         when(servicoService.encontrar(4L)).thenReturn(combo);
+        when(servicoService.encontrar(5L)).thenReturn(nevou);
+        when(servicoService.encontrar(6L)).thenReturn(infantil);
+        when(servicoService.encontrar(7L)).thenReturn(sobrancelha);
         usarExpediente("09:00", "12:00");
         fechar();
         when(repository.save(any(Agendamento.class))).thenAnswer(chamada -> chamada.getArgument(0));
@@ -229,17 +235,11 @@ class AgendamentoServiceTest {
     /** O barbeiro faz corte e barba, mas não faz luzes. */
     @ParameterizedTest
     @CsvSource({
-            "3, 1, Carlos não faz Luzes.",
-            "1, 3, Carlos não faz Luzes.",
+            "3, 2, Carlos não faz Luzes.",
+            "2, 3, Carlos não faz Luzes.",
             "1, 1, O serviço principal não pode se repetir nos adicionais."})
     void recusaQualquerServicoQueOBarbeiroNaoFacaEOPrincipalRepetido(long servicoId, long adicionalId, String mensagem) {
-        Set<Long> adicionais = Set.of(adicionalId);
-
-        assertRecusado(new AgendamentoRequest(1L, 1L, servicoId, adicionais, AMANHA_AS_10), mensagem);
-        assertThatThrownBy(() -> service.listarHorariosLivres(1L, HOJE, servicoId, adicionais))
-                .isInstanceOf(RegraNegocioException.class).hasMessage(mensagem);
-        assertThatThrownBy(() -> service.listarDiasLivres(1L, HOJE, HOJE, servicoId, adicionais))
-                .isInstanceOf(RegraNegocioException.class).hasMessage(mensagem);
+        assertRecusadoEmTudo(servicoId, Set.of(adicionalId), mensagem);
     }
 
     /** O Combo é do tipo corte e barba. Não importa a ordem, nem se é o principal ou um dos adicionais. */
@@ -252,23 +252,72 @@ class AgendamentoServiceTest {
             "3, 4 & 2, Combo já inclui Barba. Escolha só um dos dois."})
     void recusaJuntoOQueOCorteEBarbaJaInclui(long servicoId, String adicionalIds, String mensagem) {
         usarServicos(corte, barba, luzes, combo);
-        Set<Long> adicionais = Arrays.stream(adicionalIds.split(" & ")).map(Long::valueOf).collect(Collectors.toSet());
 
-        assertRecusado(new AgendamentoRequest(1L, 1L, servicoId, adicionais, AMANHA_AS_10), mensagem);
-        assertThatThrownBy(() -> service.listarHorariosLivres(1L, HOJE, servicoId, adicionais))
-                .isInstanceOf(RegraNegocioException.class).hasMessage(mensagem);
-        assertThatThrownBy(() -> service.listarDiasLivres(1L, HOJE, HOJE, servicoId, adicionais))
-                .isInstanceOf(RegraNegocioException.class).hasMessage(mensagem);
+        assertRecusadoEmTudo(servicoId, ids(adicionalIds), mensagem);
+    }
+
+    /** Corte, Corte e barba, Nevou e Luzes mudam o cabelo. Dois do mesmo tipo também não vão juntos. */
+    @ParameterizedTest
+    @CsvSource({
+            "1, 3, Corte e Luzes não podem ir no mesmo agendamento. Escolha só um serviço de cabelo.",
+            "3, 1, Luzes e Corte não podem ir no mesmo agendamento. Escolha só um serviço de cabelo.",
+            "3, 4, Luzes e Combo não podem ir no mesmo agendamento. Escolha só um serviço de cabelo.",
+            "5, 3, Nevou e Luzes não podem ir no mesmo agendamento. Escolha só um serviço de cabelo.",
+            "6, 1, Corte infantil e Corte não podem ir no mesmo agendamento. Escolha só um serviço de cabelo."})
+    void cadaAgendamentoLevaSoUmServicoDeCabelo(long servicoId, long adicionalId, String mensagem) {
+        usarServicos(corte, luzes, combo, nevou, infantil);
+
+        assertRecusadoEmTudo(servicoId, Set.of(adicionalId), mensagem);
     }
 
     @Test
-    void corteEBarbaCombinaComOutrosTiposECorteCombinaComBarba() {
+    void osDeCabeloLevamBarbaESobrancelha() {
         usarExpediente("09:00", "18:00");
-        usarServicos(corte, barba, luzes, combo);
+        usarServicos(corte, barba, luzes, combo, sobrancelha);
 
-        assertThat(agendarCom(4L, 3L)).isEqualTo("2027-01-15T12:10");
-        assertThat(agendarCom(1L, 2L)).isEqualTo("2027-01-15T10:50");
-        assertThat(agendarCom(3L, 1L, 2L)).isEqualTo("2027-01-15T12:20");
+        assertThat(agendarCom(4L, 7L)).isEqualTo("2027-01-15T10:50");
+        assertThat(agendarCom(1L, 7L)).isEqualTo("2027-01-15T10:40");
+        assertThat(agendarCom(3L, 2L, 7L)).isEqualTo("2027-01-15T12:00");
+    }
+
+    /** Corte e barba separados custam R$ 75,00, e o combo, R$ 70,00. */
+    @ParameterizedTest
+    @CsvSource({"1, 2", "2, 1", "1, 2 & 7", "7, 1 & 2"})
+    void comOComboDisponivelCorteEBarbaNaoVaoSeparados(long servicoId, String adicionalIds) {
+        usarServicos(corte, barba, combo, sobrancelha);
+
+        assertRecusadoEmTudo(servicoId, ids(adicionalIds),
+                "Corte e Barba juntos têm combo, que sai mais barato. Escolha Combo.");
+    }
+
+    @Test
+    void semOComboCorteEBarbaVoltamAIrSeparados() {
+        assertThat(agendarCom(1L, 2L)).as("o barbeiro não faz o combo").isEqualTo("2027-01-15T10:50");
+
+        usarServicos(corte, barba, combo);
+        combo.atualizar("Combo", 40, new BigDecimal("75.00"), Desenho.CORTE_E_BARBA);
+        assertThat(agendarCom(1L, 2L)).as("o combo custa o mesmo").isEqualTo("2027-01-15T10:50");
+
+        combo.atualizar("Combo", 40, new BigDecimal("74.99"), Desenho.CORTE_E_BARBA);
+        assertThatThrownBy(() -> agendarCom(1L, 2L)).isInstanceOf(RegraNegocioException.class);
+        combo.desativar();
+        assertThat(agendarCom(1L, 2L)).as("o combo foi desativado").isEqualTo("2027-01-15T10:50");
+    }
+
+    /** Foi marcado antes de o combo existir. Abrir e cancelar não conferem os serviços de novo. */
+    @Test
+    void umAntigoDeCorteEBarbaSeparadosContinuaAbrindo() {
+        Agendamento antigo = salvo("2027-01-15T10:00", corte, barba);
+        usarServicos(corte, barba, combo);
+        when(repository.findById(7L)).thenReturn(Optional.of(antigo));
+        when(repository.buscarPeloCodigo(any(), any())).thenReturn(Optional.of(antigo));
+        when(repository.buscarAgenda(any(), any(), any())).thenReturn(List.of(antigo));
+
+        assertThat(service.buscar(7L).preco()).isEqualByComparingTo("75.00");
+        assertThat(service.verPeloCodigo(new MeuHorarioRequest("ABCDE-FGHJK", "21999991234")).servicoNome())
+                .isEqualTo("Corte");
+        assertThat(service.mostrarAgenda(HOJE, HOJE.plusDays(1), null).agendamentos()).hasSize(1);
+        assertThat(service.cancelar(7L).status()).isEqualTo(StatusAgendamento.CANCELADO);
     }
 
     /** Quem escolheu outro tipo decidiu que o serviço não inclui os dois, mesmo com esse nome. */
@@ -384,6 +433,19 @@ class AgendamentoServiceTest {
         assertThatThrownBy(() -> service.agendar(dados)).isInstanceOf(RegraNegocioException.class).hasMessage(mensagem);
         verify(repository, never()).save(any(Agendamento.class));
         verifyNoInteractions(eventos);
+    }
+
+    /** Ao marcar e ao consultar os horários e os dias livres. */
+    private void assertRecusadoEmTudo(long servicoId, Set<Long> adicionais, String mensagem) {
+        assertRecusado(new AgendamentoRequest(1L, 1L, servicoId, adicionais, AMANHA_AS_10), mensagem);
+        assertThatThrownBy(() -> service.listarHorariosLivres(1L, HOJE, servicoId, adicionais))
+                .isInstanceOf(RegraNegocioException.class).hasMessage(mensagem);
+        assertThatThrownBy(() -> service.listarDiasLivres(1L, HOJE, HOJE, servicoId, adicionais))
+                .isInstanceOf(RegraNegocioException.class).hasMessage(mensagem);
+    }
+
+    private static Set<Long> ids(String texto) {
+        return Arrays.stream(texto.split(" & ")).map(Long::valueOf).collect(Collectors.toSet());
     }
 
     /** Às 10h de amanhã. Devolve a hora em que termina. */

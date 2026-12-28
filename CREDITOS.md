@@ -17,3 +17,7 @@ São fotos ilustrativas: não mostram clientes nem trabalhos da barbearia. Todas
 As fotos só foram cortadas na proporção 4:5 e reduzidas.
 
 Ao trocar uma foto, atualize também a linha dela nesta tabela.
+
+## Imagens da capa
+
+`static/img/capa.jpg` é um quadro do filme da página inicial, `static/videos/hero.mp4`. `capa-celular.jpg`, para telas em pé, e `barbearia.jpg`, que aparece no Agendar antes da escolha do serviço, são recortes dela. Ao trocar o filme, refaça os três.

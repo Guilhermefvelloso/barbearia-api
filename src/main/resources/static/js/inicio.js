@@ -14,12 +14,15 @@ const animar = (preparar) => movimento?.add('(prefers-reduced-motion: no-prefere
 // O que cada seção mostra agora
 const mostrados = new Map();
 
+// No celular, a barra com o botão de agendar aparece quando nenhum destes está na tela
+const jaTemBotao = vigiarOBotao();
+
 prepararTopo();
-prepararFilme();
 prepararAbertura();
 mostrarServicos();
 mostrarBarbeiros();
 prepararFecho();
+prepararFilme();
 
 aoVoltar(() => {
   conferir(api.servicos, mostrarServicos);
@@ -49,15 +52,36 @@ function prepararTopo() {
   pintar();
 }
 
+function vigiarOBotao() {
+  const barra = achar('.barra-agendar');
+  const naTela = new Set();
+  const vigia = new IntersectionObserver((entradas) => {
+    entradas.forEach(({ target, isIntersecting }) => naTela[isIntersecting ? 'add' : 'delete'](target));
+    barra.classList.toggle('a-mostra', !naTela.size);
+  });
+  document.querySelectorAll('.abertura-acao .botao, .fecho, .rodape').forEach((parte) => vigia.observe(parte));
+  return vigia;
+}
+
 // ---------- Vídeo ----------
 
+/** O vídeo é o que mais pesa na página: espera todo o resto e só vem sozinho se a internet mostrou que dá conta. */
+function internetBoa() {
+  const { connection: internet } = navigator;
+  if (internet?.saveData || /2g|3g/.test(internet?.effectiveType)) return false;
+  // Nem todo navegador diz como está a internet: vale também o tempo que a página levou para chegar
+  const [pagina] = performance.getEntriesByType('navigation');
+  return !pagina || pagina.loadEventStart < 3000;
+}
+
 /** Roda sozinho, mas para fora da tela. Com "reduzir movimento" ou internet lenta, fica só a capa. */
-function prepararFilme() {
+async function prepararFilme() {
+  if (document.readyState !== 'complete') await new Promise((pronta) => window.addEventListener('load', pronta, { once: true }));
+
   const filme = achar('.abertura-filme');
   const video = filme.querySelector('video');
   const controle = achar('.filme-controle');
-  const internet = navigator.connection;
-  let rodar = comMovimento() && !internet?.saveData && !['slow-2g', '2g', '3g'].includes(internet?.effectiveType);
+  let rodar = comMovimento() && internetBoa();
   let naTela = true;
 
   const atualizar = () => {
@@ -95,31 +119,15 @@ function prepararFilme() {
 
 // ---------- Abertura ----------
 
-/** O texto já está pronto por trás da cortina. Quando ela se abre, só o filme se acomoda e um brilho passa pelo título. */
+/** O texto já está pronto por trás da cortina, que se abre pelo CSS. Aqui, um brilho passa pelo título. */
 function prepararAbertura() {
-  if (!gsap) raiz.classList.remove('com-cortina');
   animar(() => {
-    const titulo = achar('#titulo');
-    if (raiz.classList.contains('com-cortina')) {
-      const [cima, baixo] = document.querySelectorAll('.cortina i');
-      gsap.timeline()
-        .to('.cortina b', { scaleX: 1, duration: 0.45, ease: 'expo.inOut' })
-        .to(cima, { yPercent: -101, duration: 0.85, ease: 'expo.inOut' })
-        .to(baixo, { yPercent: 101, duration: 0.85, ease: 'expo.inOut' }, '<')
-        .to('.cortina b', { autoAlpha: 0, duration: 0.35 }, '<0.3')
-        .fromTo('.abertura-filme', { scale: 1.16 }, { scale: 1, duration: 2.2, ease: 'power3.out' }, '<')
-        .add(brilhar(titulo, { duration: 1.5 }), '<0.1')
-        .add(() => raiz.classList.remove('com-cortina'), 1.35);
-    } else {
-      brilhar(titulo, { duration: 1.5 });
-    }
+    brilhar(achar('#titulo'), { duration: 1.5, delay: raiz.classList.contains('com-cortina') ? 0.5 : 0 });
 
     // Ao rolar, o vídeo desce mais devagar que a página
     gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: '.abertura', start: 'top top', end: 'bottom top', scrub: true } })
       .to('.abertura-filme', { yPercent: 16 }, 0)
       .to('.abertura-texto', { yPercent: -14 }, 0);
-
-    return () => raiz.classList.remove('com-cortina');
   });
 }
 
@@ -164,23 +172,21 @@ function parede(servicos) {
   achar('.servicos').style = `--media: ${media}; --larga: ${larga}`;
   // O role volta a dizer aos leitores de tela que é uma lista, porque na parede o ul não tem caixa própria
   return criar('ul', { class: 'parede', role: 'list' }, servicos.map((servico, i) => {
-    const inteira = linhaInteira(i, quantos);
-    // Quanto da tela a foto ocupa. Lado a lado, pede um pouco menos, porque o arquivo menor já basta no celular.
-    const largura = `(max-width: 44rem) ${inteira ? 92 : 40}vw, (max-width: 60rem) 45vw, (max-width: 80rem) calc(100vw / ${media}), calc(100vw / ${larga})`;
     return criar('li', {
-      class: inteira && 'linha-inteira',
+      class: linhaInteira(i, quantos) && 'linha-inteira',
       style: `--em-2: ${em2[i]}; --em-media: ${emMedia[i]}; --em-larga: ${emLarga[i]}`,
-    }, placa(servico, largura));
+    }, placa(servico, `(max-width: 60rem) 45vw, (max-width: 80rem) calc(100vw / ${media}), calc(100vw / ${larga})`));
   }));
 }
 
+const maiorPalavra = (nome) => Math.max(...nome.split(/\s+/).map((palavra) => palavra.length));
+
 function placa(servico, largura) {
-  // A letra cresce até a maior palavra ocupar a largura da placa
-  const letras = Math.max(...servico.nome.split(/\s+/).map((palavra) => palavra.length));
   return criar('a', { class: 'placa noite', 'data-mexe': true, href: `/agendar.html?servico=${servico.id}` },
     foto(servico.desenho, largura),
     criar('div', { class: 'placa-texto' },
-      criar('h3', { class: 'letreiro', style: `--letras: ${letras}` }, servico.nome),
+      // A letra cresce até a maior palavra ocupar a largura da placa
+      criar('h3', { class: 'letreiro', style: `--letras: ${maiorPalavra(servico.nome)}` }, servico.nome),
       criar('p', { class: 'placa-dados' },
         criar('span', { class: 'placa-preco' }, preco(servico.preco)), ' ',
         criar('span', { class: 'placa-agendar' }, 'Agendar'))));
@@ -234,14 +240,19 @@ function reagirAoMouse(elemento) {
 
 function mostrarBarbeiros() {
   const alvo = achar('[data-barbeiros]');
+  const topo = achar('.barbeiros-topo');
   carregar(alvo, {
     texto: 'Carregando os barbeiros…',
     falha: 'Não deu para mostrar os barbeiros.',
     buscar: api.barbeiros,
     mostrar(barbeiros) {
       mostrados.set(mostrarBarbeiros, JSON.stringify(barbeiros));
-      // Sem barbeiros não há pente para explicar
-      achar('[data-legenda]').hidden = !barbeiros.length;
+      const quantos = ['nenhum', 'um', 'dois'][barbeiros.length] ?? 'varios';
+      alvo.parentElement.dataset.quantos = quantos;
+      alvo.before(topo);
+      achar('#titulo-barbeiros').textContent = quantos === 'um' ? 'Barbeiro' : 'Barbeiros';
+      // Os pentes só precisam de explicação quando dá para comparar
+      achar('[data-legenda]').hidden = barbeiros.length < 2;
       if (!barbeiros.length) {
         mostrarVazia(alvo, listaVazia('jaleco', 'Nenhum barbeiro cadastrado ainda.', linkDaArea('Cadastrar barbeiro', '/cadastros.html')));
         return;
@@ -249,20 +260,36 @@ function mostrarBarbeiros() {
       // Todos no mesmo eixo de horas, para dar para comparar
       const inicio = Math.min(...barbeiros.map((barbeiro) => emMinutos(barbeiro.inicioExpediente)));
       const fim = Math.max(...barbeiros.map((barbeiro) => emMinutos(barbeiro.fimExpediente)));
-      mostrarConteudo(alvo, criar('ul', {}, barbeiros.map((barbeiro) => linhaDoBarbeiro(barbeiro, inicio, fim))));
+      const lista = criar('ul', {}, barbeiros.map((barbeiro) => cartaoDoBarbeiro(barbeiro, inicio, fim, quantos)));
+      mostrarConteudo(alvo, quantos === 'um' ? comFoto(topo, lista) : quantos === 'dois' ? lista : criar('div', { class: 'papel' }, lista));
+      if (quantos === 'um') jaTemBotao.observe(lista.querySelector('.botao'));
       animarPentes(alvo.querySelectorAll('.barbeiro'));
     },
   });
 }
 
-function linhaDoBarbeiro(barbeiro, inicio, fim) {
+/** O bilhete do barbeiro que trabalha sozinho. O título da seção vai para cima da foto. */
+const comFoto = (topo, lista) => criar('div', { class: 'barbeiro-unico papel' },
+  criar('div', { class: 'barbeiro-foto noite' },
+    foto('GENERICO', '41vw'),
+    topo),
+  lista);
+
+function cartaoDoBarbeiro(barbeiro, inicio, fim, quantos) {
+  const { id, nome } = barbeiro;
   const quando = expediente(barbeiro);
   const entra = emMinutos(barbeiro.inicioExpediente);
   const sai = emMinutos(barbeiro.fimExpediente);
-  return criar('li', { class: 'barbeiro' },
-    criar('div', {}, criar('h3', {}, barbeiro.nome), criar('p', {}, emTrechos(quando))),
-    pente({ inicio, fim, ativo: (minuto) => minuto >= entra && minuto <= sai, descricao: `Expediente: ${quando}` }),
-    criar('a', { class: 'botao botao-contorno', href: `/agendar.html?barbeiro=${barbeiro.id}`, 'aria-label': `Agendar com ${barbeiro.nome}` }, 'Agendar'));
+  const sozinho = quantos === 'um';
+  return criar('li', { class: `barbeiro ${quantos === 'dois' ? 'papel' : ''}`.trim() },
+    criar('div', { class: 'barbeiro-dados', style: `--letras: ${maiorPalavra(nome)}` },
+      criar('div', {}, criar('h3', {}, nome), criar('p', {}, emTrechos(quando))),
+      pente({ inicio, fim, ativo: (minuto) => minuto >= entra && minuto <= sai, descricao: `Expediente: ${quando}` }),
+      criar('a', {
+        class: sozinho ? 'botao botao-grande' : 'botao botao-contorno',
+        href: `/agendar.html?barbeiro=${id}`,
+        'aria-label': `Agendar com ${nome}`,
+      }, sozinho ? `Agendar com ${nome.split(' ')[0]}` : 'Agendar')));
 }
 
 function animarPentes(linhas) {

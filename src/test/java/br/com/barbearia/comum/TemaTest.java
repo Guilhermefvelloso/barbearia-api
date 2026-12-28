@@ -63,6 +63,12 @@ class TemaTest {
         conferir(cores, "gravado", "chapa-brilho");
         conferir(cores, "no-bordo", "bordo");
         conferir(cores, "no-bordo", "bordo-vivo");
+        // A tira do nome, do preço e do total é escura nos dois temas. Em cima dela, valem os textos do escuro.
+        Map<String, String> naTira = cores("escuro");
+        naTira.put("tira", cores.get("tira"));
+        for (String texto : List.of("camisa", "camisa-suave", "destaque")) {
+            conferir(naTira, texto, "tira");
+        }
     }
 
     private void conferir(Map<String, String> cores, String texto, String fundo) {

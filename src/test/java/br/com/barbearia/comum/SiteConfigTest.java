@@ -66,6 +66,29 @@ class SiteConfigTest {
         assertThat(outra.getContentAsString(StandardCharsets.UTF_8)).contains("<b>Barbearia do Zé</b>");
     }
 
+    /** No celular, cada arquivo pedido à parte atrasaria o primeiro desenho da página. */
+    @Test
+    void oCssEAFonteVaoDentroDaPagina() throws Exception {
+        publicar("fontes/letra.ttf", "letra", DATA_NO_JAR);
+        publicar("css/site.css", """
+                /* Títulos */
+                @font-face { src: url("/fontes/letra.ttf"); }
+                b::after { content: "\\201C$1"; }""", DATA_NO_JAR);
+        publicar("pagina.html", """
+                <link rel="stylesheet" href="/css/site.css"><b>{{barbearia}}</b>""", DATA_NO_JAR);
+
+        MockHttpServletResponse pagina = pedir("/pagina.html", "");
+        assertThat(pagina.getContentAsString(StandardCharsets.UTF_8)).isEqualTo("""
+                <style>@font-face { src: url("data:font/ttf;base64,bGV0cmE="); }
+                b::after { content: "\\201C$1"; }</style><b>Barbearia Quinze</b>""");
+
+        // Mudou só o CSS: a página guardada no navegador deixa de valer
+        publicar("css/site.css", "b { color: red; }", DATA_NO_JAR);
+        MockHttpServletResponse nova = pedir("/pagina.html", pagina.getHeader("ETag"));
+        assertThat(nova.getStatus()).isEqualTo(200);
+        assertThat(nova.getContentAsString(StandardCharsets.UTF_8)).startsWith("<style>b { color: red; }</style>");
+    }
+
     @ParameterizedTest
     @CsvSource(value = {"nulo | Barbearia", "Corte & Cia <b> | Corte &amp; Cia &lt;b&gt;", "D'Ávila \"15\" | D&#39;Ávila &quot;15&quot;"},
             delimiter = '|', nullValues = "nulo")
@@ -118,7 +141,9 @@ class SiteConfigTest {
     }
 
     private void publicar(String arquivo, String conteudo, Instant data) throws Exception {
-        Files.setLastModifiedTime(Files.writeString(site.resolve(arquivo), conteudo), FileTime.from(data));
+        Path destino = site.resolve(arquivo);
+        Files.createDirectories(destino.getParent());
+        Files.setLastModifiedTime(Files.writeString(destino, conteudo), FileTime.from(data));
     }
 
     private MockHttpServletResponse pedir(String caminho, String versaoGuardada) {

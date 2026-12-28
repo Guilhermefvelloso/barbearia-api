@@ -19,7 +19,7 @@
 
 ## ✨ Funcionalidades
 
-- **Site:** agendamento em etapas, agenda e cadastros, no computador e no celular.
+- **Site:** agendamento em etapas, agenda e cadastros, feitos primeiro para o celular.
 - **Tema claro e escuro:** um botão de sol e lua em todas as páginas. O escuro é o padrão, e a escolha fica salva no navegador.
 - **Área da barbearia:** a agenda, os cadastros e a documentação só abrem com usuário e senha.
 - **Clientes:** cadastro com telefone único, guardado só com números.
@@ -29,9 +29,10 @@
 - **Edição sem surpresa:** mudar dias, expediente, preço, duração ou serviços não altera o que já está agendado.
 - **Desativar e reativar:** barbeiros e serviços saem do site sem perder o registro e podem voltar depois.
 - **Agendamentos:** marcação sem horários sobrepostos e só com quem faz o serviço, com cancelamento.
-- **Serviços adicionais:** o cliente junta vários serviços no mesmo horário e vê o preço total. Só aparecem os barbeiros que fazem todos, e "Corte e barba" não vai junto com Corte nem com Barba.
+- **Combos:** quem escolhe Corte ou Barba vê os dois juntos e o completo, com Sobrancelha, já com a economia. Os preços vêm do cadastro, e o combo só aparece quando sai mais barato e há um barbeiro que faz tudo.
+- **Serviços adicionais:** o cliente junta vários serviços no mesmo horário e vê o preço total. Só aparecem os barbeiros que fazem todos. Cada agendamento leva um só serviço de cabelo: Corte, Corte e barba, Nevou ou Luzes.
 - **Meu horário:** com o código recebido ao agendar e o telefone, o cliente vê e cancela o próprio agendamento.
-- **Agenda:** todos os barbeiros juntos, por dia e em ordem de horário, com o total e o valor previsto. Se os dias escolhidos estiverem vazios, mostra quantos vêm nos próximos 30 dias e leva ao primeiro.
+- **Agenda:** todos os barbeiros juntos, por dia e em ordem de horário, com o total e o valor previsto. Em hoje, mostra quem está na cadeira e quem é o próximo. Um toque no telefone do cliente liga, e outro abre o WhatsApp. Se os dias escolhidos estiverem vazios, mostra quantos vêm nos próximos 30 dias e leva ao primeiro.
 - **Novidades na tela:** com a Agenda aberta, um agendamento novo aparece em até 10 segundos, com destaque, contador e som opcional.
 - **Aviso no celular:** WhatsApp ou Telegram ao agendar e ao cancelar, com o nome e o telefone do cliente e um link para conversar com ele.
 - **Cliente que volta:** quem já tem cadastro agenda de novo usando o mesmo telefone.
@@ -70,14 +71,16 @@ flowchart LR
 | Página | Acesso | O que faz |
 |---|---|---|
 | `/` | Livre | Apresenta os serviços e os barbeiros |
-| `/agendar.html` | Livre | Agenda em etapas: serviço, adicionais, barbeiro, data, horário, contato e confirmação |
+| `/agendar.html` | Livre | Agenda em etapas: serviço, adicionais, barbeiro, data, horário, contato e confirmação. A etapa em que não há o que escolher é pulada |
 | `/meu-horario.html` | Livre | Mostra e cancela o agendamento de quem informa o código e o telefone |
 | `/entrar.html` | Livre | Pede o usuário e a senha. O link **Área da barbearia** fica no topo e no rodapé de todas as páginas |
 | `/agenda.html` | Com login | Abre nos próximos 7 dias, separados por dia. Também mostra hoje, amanhã ou uma data, filtra por barbeiro e cancela |
-| `/cadastros.html` | Com login | Adiciona, edita, desativa e reativa barbeiros e serviços, e marca as datas fechadas |
+| `/cadastros.html` | Com login | Adiciona, edita, desativa e reativa barbeiros e serviços, e marca as datas fechadas. **Desativar** fica dentro de **Editar** |
 | Endereço que não existe | Livre | Mostra a página 404, com links para o Início e para agendar |
 
 Feito com HTML, CSS e JavaScript puros, com animações em GSAP. Tudo fica em `src/main/resources/static` e nada é carregado de outros sites.
+
+Para abrir rápido no celular, o servidor entrega cada página com o CSS e a fonte dos títulos já dentro dela. Isso acontece na classe `Paginas`, e os arquivos continuam separados no projeto. As fotos têm um tamanho menor para o celular, e o filme da capa só começa a baixar depois que a página abre, se a internet estiver boa.
 
 Quem abre uma página protegida sem entrar vai para o login e, depois dele, volta para a página que pediu.
 
@@ -85,7 +88,7 @@ Quem abre uma página protegida sem entrar vai para o login e, depois dele, volt
 
 As fotos ficam em `src/main/resources/static/img/fotos`. Cada tipo de serviço tem a sua, em dois tamanhos: um para o computador e outro para o celular. A autoria e a licença de cada uma estão em [CREDITOS.md](CREDITOS.md).
 
-Elas aparecem na página inicial e em cada opção do Agendar. No computador, também ao lado da confirmação, do Meu horário e do login.
+Elas aparecem na página inicial, em cada opção do Agendar e no bilhete da confirmação, do Meu horário e do login. No computador, a foto do serviço escolhido também acompanha todas as etapas.
 
 | Tipo no cadastro | Computador | Celular |
 |---|---|---|
@@ -100,10 +103,11 @@ Elas aparecem na página inicial e em cada opção do Agendar. No computador, ta
 Para trocar uma foto:
 
 1. Escolha uma foto sua ou uma com licença livre. Se aparecer um cliente, peça a autorização dele.
-2. Corte na vertical, na proporção 4:5, com o assunto no centro e um pouco acima do meio. O nome e o preço ficam por cima da parte de baixo.
+2. Corte na vertical, na proporção 4:5, com o assunto no centro e um pouco acima do meio. Na página inicial, o nome e o preço ficam por cima da parte de baixo.
 3. Salve em JPG nos dois tamanhos: 1000 × 1250 para o computador e 480 × 600 para o celular, com até uns 200 KB.
 4. Substitua os dois arquivos, com os mesmos nomes, e reinicie a API.
-5. Atualize a linha da foto no `CREDITOS.md`.
+5. Veja como ela ficou no Agendar. O enquadramento de algumas fotos está em `css/agendar.css`, nas linhas com `data-foto`.
+6. Atualize a linha da foto no `CREDITOS.md`.
 
 Se um arquivo faltar ou não abrir, o site mostra o desenho do serviço no lugar.
 
@@ -159,7 +163,9 @@ A API recusa, com status 422 e uma mensagem que diz o motivo:
 
 - um horário que não seja na hora cheia ou na meia hora, como 09:15;
 - um dia fechado;
-- "Corte e barba" junto com Corte ou com Barba.
+- dois serviços de cabelo juntos, entre Corte, Corte e barba, Nevou e Luzes;
+- Barba junto com "Corte e barba", que já inclui a barba;
+- Corte e Barba separados, quando o barbeiro também faz "Corte e barba" e ele sai mais barato.
 
 ## 🚀 Como rodar
 
@@ -220,7 +226,7 @@ barbearia:
     instagram: "@barbeariadoze"
 ```
 
-- O nome aparece no rodapé, no título das páginas e, no computador, também no topo. Os contatos aparecem no rodapé, com link.
+- O nome aparece no rodapé, no título das páginas e, quando cabe na tela, também no topo. Os contatos aparecem no rodapé, com link.
 - O que estiver vazio não aparece no site.
 - WhatsApp ou Instagram em um formato inválido também não aparece, e o log explica como corrigir.
 - Para não publicar algum dado no Git, deixe o campo vazio e use uma variável de ambiente: `BARBEARIA_DADOS_NOME`, `BARBEARIA_DADOS_WHATSAPP`, `BARBEARIA_DADOS_ENDERECO` ou `BARBEARIA_DADOS_INSTAGRAM`.
@@ -321,3 +327,4 @@ Cada rota é testada com e sem login. Os testes de integração criam um Postgre
 - [x] Dias de trabalho, datas fechadas, fotos dos serviços e tema claro
 - [x] Publicação na Vercel
 - [x] Horários de 30 em 30 minutos e aviso com os dados do cliente
+- [x] Combos, visual novo e agendamento feito primeiro para o celular

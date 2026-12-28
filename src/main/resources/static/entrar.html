@@ -18,11 +18,6 @@
     } catch { /* navegação privada: segue no escuro */ }
   </script>
   <link rel="icon" href="/img/marca.svg" type="image/svg+xml">
-  <link rel="preload" href="/fontes/navalha.ttf" as="font" type="font/ttf" crossorigin>
-  <style>
-    /* Troca suave entre as páginas. Fica aqui, e não no CSS, para já valer no primeiro desenho da página. */
-    @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
-  </style>
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/agendar.css">
   <script src="/js/tema.js" type="module"></script>
@@ -53,29 +48,34 @@
     </nav>
   </header>
 
-  <main id="conteudo" class="agendar com-retrato">
-    <section class="etapa entra" aria-labelledby="titulo-entrar">
-      <h1 id="titulo-entrar" class="titulo titulo-menor">Área da barbearia</h1>
-      <p class="etapa-dica">Entre para ver a agenda e os cadastros.</p>
-      <div class="estado estado-aviso" role="alert" hidden><p>Sua sessão acabou. Entre de novo para continuar.</p></div>
-      <!-- O botão só libera quando o JavaScript carrega. Sem ele, o envio não funciona. -->
-      <form class="contato" method="post" action="/entrar" novalidate>
-        <div class="campo">
-          <label for="usuario">Usuário</label>
-          <input id="usuario" name="usuario" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required aria-describedby="usuario-erro">
-          <p class="campo-erro" id="usuario-erro"></p>
+  <main id="conteudo" class="em-bilhete">
+    <section class="bilhete papel" aria-labelledby="titulo-entrar">
+      <div class="bilhete-foto noite">
+        <span class="foto"><img src="/img/fotos/generico.jpg" srcset="/img/fotos/generico-celular.jpg 480w, /img/fotos/generico.jpg 1000w" sizes="(min-width: 60rem) 41vw, 1px" alt="" width="1000" height="1250"></span>
+      </div>
+      <div class="bilhete-corpo">
+        <div class="pergunta">
+          <h1 id="titulo-entrar" class="titulo">Área da barbearia</h1>
+          <p>Entre para ver a agenda e os cadastros.</p>
+          <div class="estado estado-aviso" role="alert" hidden><p>Sua sessão acabou. Entre de novo para continuar.</p></div>
         </div>
-        <div class="campo">
-          <label for="senha">Senha</label>
-          <input id="senha" name="senha" type="password" autocomplete="current-password" required aria-describedby="senha-erro">
-          <p class="campo-erro" id="senha-erro"></p>
-        </div>
-        <div data-aviso></div>
-        <button class="botao botao-grande" type="submit" autocomplete="off" disabled>Entrar</button>
-      </form>
+        <!-- O botão só libera quando o JavaScript carrega. Sem ele, o envio não funciona. -->
+        <form class="formulario" method="post" action="/entrar" novalidate>
+          <div class="campo">
+            <label for="usuario">Usuário</label>
+            <input id="usuario" name="usuario" type="text" autocomplete="username" autocapitalize="none" enterkeyhint="next" spellcheck="false" required aria-describedby="usuario-erro">
+            <p class="campo-erro" id="usuario-erro"></p>
+          </div>
+          <div class="campo">
+            <label for="senha">Senha</label>
+            <input id="senha" name="senha" type="password" autocomplete="current-password" enterkeyhint="go" required aria-describedby="senha-erro">
+            <p class="campo-erro" id="senha-erro"></p>
+          </div>
+          <div data-aviso></div>
+          <button class="botao botao-grande" type="submit" autocomplete="off" disabled>Entrar</button>
+        </form>
+      </div>
     </section>
-
-    <div class="retrato" data-retrato></div>
   <noscript><p class="sem-js">Ative o JavaScript do navegador para entrar.</p></noscript>
   </main>
 

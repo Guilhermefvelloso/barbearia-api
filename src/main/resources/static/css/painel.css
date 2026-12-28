@@ -1,99 +1,101 @@
-/* Agenda e cadastros: páginas de trabalho, feitas para uso rápido */
-.painel { padding: calc(var(--topo) + clamp(1.4rem, 3.4vw, 2.6rem)) var(--margem) 5rem; }
+/* Agenda e cadastros: páginas de trabalho, feitas para uso rápido, primeiro no celular */
+.painel { padding: calc(var(--topo) + clamp(1rem, 3.4vw, 2.6rem)) var(--margem) 5rem; }
 
-.painel-topo { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 0 2.5rem; }
+.painel-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 2.5rem; }
+.painel-topo > .botao { display: none; } /* no computador, ele já está no topo */
 
-/* Agenda */
-.totais { display: flex; flex-wrap: wrap; gap: .2rem 2rem; padding-bottom: 1.1rem; color: var(--camisa-suave); }
+/* ---------- Agenda ---------- */
+
+.totais { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2rem 2rem; color: var(--camisa-suave); }
 .totais b { margin-right: .15em; color: var(--destaque); font: 400 2.6rem/1 var(--letreiro); }
-.filtros {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: end;
-  gap: 1.1rem 2.5rem;
-  margin-top: .8rem;
-}
-.escolhas legend { margin-bottom: .45rem; padding: 0; color: var(--camisa-suave); }
-.escolhas > div { display: flex; flex-wrap: wrap; gap: .5rem; min-height: 2.9rem; }
-.escolhas label { position: relative; }
+
+.filtros { display: flex; flex-wrap: wrap; gap: .75rem 1.25rem; margin-top: .9rem; }
+/* As escolhas são uma peça só, dividida em partes */
+.escolhas > div { display: grid; grid-auto-flow: column; min-height: 3rem; box-shadow: inset 0 0 0 1px var(--contorno); }
+.escolhas label { position: relative; display: grid; }
+.escolhas label + label { border-left: 1px solid var(--contorno); }
 .escolhas input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.escolhas label span {
-  display: grid;
-  place-items: center;
-  min-height: 2.9rem;
-  padding: .4rem 1.2rem;
-  border-radius: 2px;
-  box-shadow: inset 0 0 0 1px var(--contorno);
-}
-.escolhas label span { transition: background-color .16s, box-shadow .16s, color .16s; }
-.escolhas input:checked + span { background: var(--chapa); box-shadow: none; color: var(--gravado); font-weight: 650; }
-.escolhas input:focus-visible + span { outline: 2px solid var(--dourado); outline-offset: 3px; }
+.escolhas label span { display: grid; place-items: center; min-height: 3rem; padding: .3rem 1.2rem; text-align: center; transition: background-color .16s, color .16s; }
+.escolhas input:checked + span { background: var(--chapa); color: var(--gravado); font-weight: 650; }
+.escolhas input:focus-visible + span { position: relative; z-index: 1; outline: 2px solid var(--dourado); outline-offset: 3px; }
 
-.navegar-data { display: flex; gap: .5rem; }
-.navegar-data .campo { flex: 1 1 10.5rem; }
-.navegar-data .campo input, .navegar-data .botao { height: 2.9rem; min-height: 0; }
-.navegar-data [data-dia] { flex: none; width: 2.9rem; padding: 0; font-size: 1.5rem; }
+.navegar-data { display: flex; }
+.navegar-data .campo { flex: 1 1 11rem; }
+.navegar-data .campo input { min-height: 3rem; height: 3rem; border-inline: 0; border-radius: 0; text-align: center; }
+.navegar-data [data-dia] { flex: none; width: 3.25rem; padding: 0; border-radius: 0; font-size: 1.5rem; }
 
-/* O que chegou com a página aberta */
-.novidades { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; color: var(--camisa-suave); font-size: .9375rem; }
+/* O que chegou com a página aberta, e se o servidor parou de responder */
+[data-vistos] { padding-inline: 0; }
+.falhou { flex: 1 0 100%; color: var(--erro); }
+.novidades { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.5rem; margin-top: 1.5rem; color: var(--camisa-suave); font-size: .9375rem; }
 .novidades .botao-texto { padding-inline: 0; }
-.novidades .falhou { color: var(--erro); }
 .menu a:has(.contador) { position: relative; }
 .contador {
   position: absolute;
-  top: -.1rem;
+  top: -.15rem;
   left: calc(100% - .45rem);
-  min-width: 1.25rem;
+  z-index: 1;
+  min-width: 1.3rem;
   padding: 0 .3rem;
   border-radius: .7rem;
   background: var(--chapa);
   color: var(--gravado);
-  font-size: .8125rem;
+  font-size: .875rem;
   font-weight: 700;
-  line-height: 1.25rem;
+  line-height: 1.3rem;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-/* No celular, o link é mais largo que o texto, e o número continua ao lado da palavra */
-@media (max-width: 28rem) { .contador { left: calc(50% + 1.4rem); } }
 
-.dia-atual { margin: 2rem 0 0; font-size: 1.375rem; font-weight: 600; line-height: 1.3; }
-.dia-atual::first-letter { text-transform: uppercase; }
+/* Um dia é uma folha: em cima o dia, embaixo quem vem */
+.dia { --beira: 1.5rem; margin-top: 1.5rem; padding: 0 var(--beira); background: var(--laca); box-shadow: 0 0 0 1px var(--fio-do-papel), 0 1rem 2rem -1.2rem var(--sombra); }
+.dia-topo { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1.5rem; padding: 1.1rem 0 .8rem; color: var(--camisa-suave); }
+.dia-topo h2 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .8rem; font-size: 1.0625rem; font-weight: 400; }
+.dia-topo h2 b { color: var(--camisa); font: 400 2.6rem/1.1 var(--letreiro); text-transform: uppercase; }
+.dia > .pente { margin: .4rem 0 .9rem; }
 
-.dia-atual + .pente { margin-top: 1rem; }
-.agendados { margin-top: 1.4rem; border-bottom: 1px solid var(--risco); }
 .agendado {
   display: grid;
-  grid-template-columns: 8rem minmax(0, 1fr) minmax(0, 1.15fr) 6.5rem auto;
+  grid-template: "hora cliente servico preco cancelar" auto "hora contato servico preco cancelar" auto / 7rem minmax(0, 1fr) minmax(0, 1.15fr) auto 5.5rem;
   align-items: center;
-  gap: .2rem 1.6rem;
-  min-height: 4.4rem;
-  padding: .6rem 0;
+  column-gap: 1.6rem;
+  padding: .7rem 0;
   border-top: 1px solid var(--risco);
 }
-.agendado-hora { font-variant-numeric: tabular-nums; color: var(--camisa-suave); }
-.agendado-hora b { display: block; color: var(--destaque); font: 400 2.3rem/1 var(--letreiro); }
-.agendado-cliente { overflow-wrap: anywhere; }
-.agendado-cliente b { font-size: 1.125rem; font-weight: 600; }
-.agendado-cliente a { display: block; width: fit-content; padding: .2rem 0; color: var(--camisa-suave); font-variant-numeric: tabular-nums; }
-.agendado-novo { margin-left: .5rem; padding: .05rem .45rem; border-radius: 2px; background: var(--chapa); color: var(--gravado); font-size: .8125rem; font-weight: 650; }
-.agendado-servico { overflow-wrap: anywhere; }
+.agendado-hora { grid-area: hora; color: var(--camisa-suave); font-size: .9375rem; font-variant-numeric: tabular-nums; }
+.agendado-hora b { display: block; color: var(--destaque); font: 400 2.5rem/1 var(--letreiro); }
+.agendado-cliente { grid-area: cliente; align-self: end; overflow-wrap: anywhere; }
+.agendado-cliente b { margin-right: .5rem; font-size: 1.1875rem; font-weight: 650; line-height: 1.3; }
+.agendado-marca { display: inline-block; margin-right: .4rem; padding: 0 .5rem; box-shadow: inset 0 0 0 1px var(--latao); color: var(--destaque); font-size: .875rem; font-weight: 600; }
+.agora .agendado-marca, .agendado-novo { background: var(--chapa); box-shadow: none; color: var(--gravado); }
+.agendado .contato-do-cliente { grid-area: contato; align-self: start; }
+.agendado-servico { grid-area: servico; overflow-wrap: anywhere; }
 .agendado-servico small { display: block; color: var(--camisa-suave); font-size: .9375rem; }
-.agendado-preco { font-variant-numeric: tabular-nums; }
+.agendado-preco { grid-area: preco; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.agendado > .botao-texto { grid-area: cancelar; justify-self: end; }
+/* O que já passou sai da frente, mas continua legível */
+.passou :is(b, .agendado-servico, .agendado-preco) { color: var(--camisa-suave); }
+.passou .icone { filter: grayscale(1) opacity(.7); }
+
+/* O telefone do cliente: um toque liga, o outro abre a conversa */
+.contato-do-cliente { display: flex; flex-wrap: wrap; gap: 0 1.1rem; }
+.contato-do-cliente a { display: flex; align-items: center; min-height: 2rem; color: var(--camisa-suave); font-variant-numeric: tabular-nums; text-decoration-color: var(--latao); white-space: nowrap; }
 
 /* Linhas da agenda e dos cadastros: destaque no mouse, dourado em quem chega e bordô em quem sai */
 .agendado, .cadastrado { position: relative; isolation: isolate; }
 .agendado::before, .cadastrado::before {
   content: "";
   position: absolute;
-  inset: 0 -1rem;
+  inset: 0 calc(-1 * var(--beira, 1rem));
   z-index: -1;
-  background: var(--laca);
+  background: var(--laca-alta);
   box-shadow: inset 3px 0 0 var(--latao);
   opacity: 0;
   transition: opacity .16s;
 }
 .agendado:has(:focus-visible)::before, .cadastrado:has(:focus-visible)::before { opacity: 1; }
+/* Quem está na cadeira agora */
+.agora::before { background: none; opacity: 1; }
 .nova::before { animation: chegar 1.6s ease-out; }
 @keyframes chegar { from, 30% { background: var(--fundo-chegou); opacity: 1; } }
 /* Fica dourada até a pessoa marcar como vista */
@@ -108,33 +110,31 @@
 .pente-dentes i.cheia.realce { transform: scaleY(1.1); }
 .pente-dentes i.realce::after { background: var(--dourado); }
 
-/* Cadastros. Quando vira uma coluna só, a página fica comprida, e os atalhos levam a cada parte. */
+/* ---------- Cadastros ---------- */
+
+/* Quando vira uma coluna só, a página fica comprida, e os atalhos levam a cada parte */
 .atalhos { display: none; }
-.cadastros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3rem clamp(2rem, 5vw, 5rem); margin-top: 1.2rem; }
-.cadastros h2 { margin-bottom: .8rem; font-size: 1.375rem; font-weight: 600; }
-.cadastro { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; padding: 1.3rem; background: var(--laca); box-shadow: inset 0 2px 0 var(--risco); }
-.cadastro::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: 2px;
-  background: var(--latao);
-  transform: scaleX(0);
-  transform-origin: 0 50%;
-  transition: transform .36s cubic-bezier(.2, .7, .3, 1);
-}
-.cadastro:focus-within::before { transform: none; }
+.cadastros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3.5rem clamp(2rem, 5vw, 5rem); margin-top: 1.2rem; }
+.cadastros > section { min-width: 0; }
+/* O título, com o botão que abre o formulário ao lado. Primeiro vem o que já está cadastrado. */
+.parte-topo { display: flex; align-items: center; justify-content: space-between; gap: .5rem 1rem; padding-bottom: .5rem; border-bottom: 2px solid var(--latao); }
+.parte-topo h2 { font: 400 clamp(2.3rem, 10vw, 2.9rem)/1.1 var(--letreiro); text-transform: uppercase; }
+.parte-topo h2:focus { outline: none; }
+.parte-topo .botao { flex: none; }
+
+.cadastro { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; padding: 1.3rem; background: var(--laca); box-shadow: 0 0 0 1px var(--fio-do-papel), 0 1rem 2rem -1.2rem var(--sombra); }
 .cadastro .campo input { background: var(--fundo); }
 .campo-largo, .cadastro-fim { grid-column: 1 / -1; }
-.cadastro-fim { display: flex; flex-wrap: wrap; gap: 1rem .7rem; }
+.cadastro-fim { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem .7rem; }
 .cadastro-fim > :is([data-aviso], .campo-dica) { flex: 1 0 100%; }
 .cadastro-fim [data-aviso]:empty { display: none; }
+.desativar { margin-left: auto; padding-inline: .5rem; color: var(--erro); }
 
 /* Botões de marcar: os serviços do barbeiro e o desenho do serviço */
-.opcoes { display: flex; flex-wrap: wrap; gap: .5rem; min-height: 2.9rem; }
+.opcoes { display: flex; flex-wrap: wrap; gap: .5rem; min-height: 3rem; }
 .opcao {
   position: relative;
-  min-height: 2.9rem;
+  min-height: 3rem;
   border-radius: 2px;
   box-shadow: inset 0 0 0 1px var(--contorno);
   transition: background-color .16s, box-shadow .16s;
@@ -153,86 +153,113 @@
 .opcao-texto { padding: .35rem 1rem; }
 :is(.opcoes-dias .opcao, .opcao-texto):has(:checked) { color: var(--camisa); font-weight: 600; }
 
-.cadastrados { margin-top: .6rem; }
 .cadastros .estado-vazio { padding-top: 1.7rem; }
-.cadastrado {
-  display: flex;
-  flex-wrap: wrap; /* sem largura para os botões ao lado, eles descem */
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  min-height: 4.2rem;
-  padding: .6rem 0;
-  border-bottom: 1px solid var(--risco);
-}
-.cadastrado b { display: block; font-weight: 600; overflow-wrap: anywhere; }
-.cadastrado-dados { flex: 1 1 14rem; min-width: 0; }
-.cadastrado-dados > span { color: var(--camisa-suave); font-variant-numeric: tabular-nums; }
-.cadastrado-alerta { color: var(--erro); font-size: .9375rem; line-height: 1.4; }
-.cadastrado-acoes { flex: none; display: flex; flex-wrap: wrap; gap: .5rem; }
-.servicos-feitos { display: flex; flex-wrap: wrap; gap: .35rem 1.1rem; margin-top: .35rem; font-size: .9375rem; overflow-wrap: anywhere; }
-.servicos-feitos .com-icone { gap: .4rem; }
-.servicos-feitos .icone { width: 1.75rem; }
+.cadastrado { display: flex; align-items: center; gap: .9rem; min-height: 4.4rem; padding: .7rem 0; border-bottom: 1px solid var(--risco); }
+.cadastrado-dados { flex: 1; min-width: 0; line-height: 1.45; overflow-wrap: anywhere; }
+.cadastrado-dados b { display: block; font-size: 1.125rem; font-weight: 650; }
+.cadastrado-dados > :is(span, p) { color: var(--camisa-suave); font-variant-numeric: tabular-nums; }
+.cadastrado-dados .cadastrado-alerta { color: var(--erro); font-size: .9375rem; line-height: 1.4; }
+.cadastrado-preco { flex: none; color: var(--destaque); font: 400 1.8rem/1 var(--letreiro); white-space: nowrap; }
+.cadastrado > .botao-texto { flex: none; min-width: 3rem; color: var(--camisa); text-decoration-color: var(--latao); }
 
 /* A linha aberta para edição usa o mesmo formulário do cadastro */
 .cadastrado.editando { display: block; padding: .8rem 0; }
 .cadastrado.editando::before { display: none; }
 .cadastro:focus { outline: none; }
 
-/* Datas fechadas: o formulário de um lado e as datas do outro */
-.datas { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: start; }
-.datas h2 { grid-column: 1 / -1; }
-.datas-lista .cadastrados { margin-top: 0; }
-.afetados { margin-bottom: 1.6rem; padding: 1.2rem 1.3rem .5rem; background: var(--laca); box-shadow: inset 3px 0 0 var(--latao); }
+/* Datas fechadas: quem ficou marcado em dia fechado vem antes das datas, porque pede uma conversa */
+.datas { grid-column: 1 / -1; }
+.datas .campo-dica[data-vazia] { padding-top: 1.2rem; }
+.afetados { margin-block: 1.2rem; padding: 1.2rem 1.3rem .5rem; background: var(--laca); box-shadow: inset 3px 0 0 var(--latao); }
 .afetados:focus { outline: none; }
-.afetados h3 { font-size: 1.125rem; font-weight: 600; }
+.afetados h3 { font-size: 1.1875rem; font-weight: 650; }
 .afetados p { color: var(--camisa-suave); }
 .afetados li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem; padding: .9rem 0; }
 .afetados li + li { border-top: 1px solid var(--risco); }
 .afetados li > div { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
 .afetados div > :is(b, span) { display: block; }
 .afetados b { font-weight: 600; }
-.afetados li a:not(.botao) { display: inline-block; padding: .3rem 0; color: var(--camisa-suave); font-variant-numeric: tabular-nums; }
 
 /* Desativados: recolhidos embaixo da lista */
-.desativados summary { padding: 1rem 0; color: var(--camisa-suave); cursor: pointer; }
-.desativados .cadastrados { margin-top: 0; border-top: 1px solid var(--risco); }
-.desativados .cadastrado b { color: var(--camisa-suave); }
+.desativados summary { padding: .8rem 0; color: var(--camisa-suave); cursor: pointer; }
+.desativados .cadastrados { border-top: 1px solid var(--risco); }
+.desativados :is(b, .cadastrado-preco) { color: var(--camisa-suave); }
 .desativados .icone { filter: grayscale(1) opacity(.65); }
 
-.cadastrado .cadastrado-acoes .botao, .agendado .botao { flex: none; min-height: 2.75rem; padding-inline: 1rem; }
+@media (min-width: 60rem) {
+  /* No computador, o formulário das datas fica de um lado e a lista, do outro */
+  .datas:has(> form:not([hidden])) { display: grid; grid-template-columns: subgrid; align-items: start; }
+  .datas .parte-topo { grid-column: 1 / -1; }
+}
+.parte-topo + .cadastro { margin-top: 1.2rem; }
+
+@media (pointer: coarse) { .contato-do-cliente a { min-height: 3rem; } }
 
 @media (hover: hover) {
   .agendado:hover::before, .cadastrado:hover::before { opacity: 1; }
-  .cadastro:hover::before { transform: none; }
   .opcao:not(:has(:checked, [aria-invalid="true"])):hover { box-shadow: inset 0 0 0 1px var(--latao); }
-  .desativados summary:hover { color: var(--camisa); }
-  .escolhas input:not(:checked):hover + span { box-shadow: inset 0 0 0 1px var(--latao); }
+  .desativados summary:hover, .contato-do-cliente a:hover { color: var(--camisa); }
+  .escolhas input:not(:checked):hover + span { background: var(--laca-alta); }
+}
+
+/* Sem largura para uma linha só, tudo de cada cliente fica junto, com o horário de um lado e o preço do outro */
+@media (max-width: 64rem) {
+  .agendado { grid-template: "hora cliente preco" auto "hora servico cancelar" auto "hora contato cancelar" auto / 6rem minmax(0, 1fr) auto; }
+  .agendado-hora, .agendado-cliente, .agendado-preco { align-self: start; }
+  .agendado-servico .icone { display: none; }
+  .agendado-servico small { display: inline-block; }
+  .agendado-preco { justify-self: end; line-height: 1.55; }
 }
 
 @media (max-width: 60rem) {
-  .atalhos { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 0 1.6rem; }
-  .atalhos a { padding: .6rem 0; color: var(--camisa); text-decoration-color: var(--latao); text-underline-offset: .35em; }
-  .cadastros { grid-template-columns: minmax(0, 1fr); }
-  .datas-lista { margin-top: 1.2rem; }
-}
-
-@media (max-width: 26rem) {
-  .opcoes-desenho { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .atalhos { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 0 1.4rem; }
+  .atalhos a { padding: .7rem 0; color: var(--camisa); text-decoration-color: var(--latao); text-underline-offset: .35em; }
+  .cadastros { grid-template-columns: minmax(0, 1fr); gap: 2.75rem; }
 }
 
 @media (max-width: 44rem) {
-  .navegar-data { flex-wrap: wrap; width: 100%; }
-  .navegar-data .campo { flex-basis: 8.5rem; min-width: 0; }
-  .totais { flex: 1 0 100%; padding-block: .35rem .4rem; }
+  .filtros { display: grid; gap: .75rem; }
+  .filtros > .botao-texto { justify-self: start; }
+  .totais { flex: 1 0 100%; column-gap: 1.2rem; }
   .totais b { font-size: 2.2rem; }
-  .agendado { grid-template-columns: 5rem minmax(0, 1fr) auto; gap: .3rem 1rem; padding: .9rem 0; }
-  .agendado-hora { grid-row: 1 / 4; align-self: start; }
-  .agendado-cliente, .agendado-servico { grid-column: 2 / 4; }
-  .agendado-cliente a { padding: .55rem 0; }
-  .agendado-preco { grid-column: 2; }
+  /* O período cabe numa linha. Os barbeiros quebram em quantas precisar, sem rolar para o lado. */
+  [data-periodos] { grid-template-columns: 1fr 1fr 1.6fr; }
+  .escolhas label span { padding-inline: .25rem; }
+  .escolhas > [data-barbeiros] { display: flex; flex-wrap: wrap; gap: .5rem; box-shadow: none; }
+  .escolhas [data-barbeiros] label { flex: 1 1 6.6rem; border: 0; box-shadow: inset 0 0 0 1px var(--contorno); }
+  /* "Todos" e três barbeiros: dois em cada linha */
+  .escolhas [data-barbeiros]:has(> :nth-child(4):last-child) label { flex-basis: 40%; }
+
+  /* A folha vai de um lado ao outro da tela */
+  .dia { --beira: var(--margem); margin: 1rem calc(-1 * var(--margem)) 0; }
+  .dia-topo { padding-block: .8rem .5rem; }
+  .agendado {
+    grid-template: "hora cliente preco" auto "hora servico servico" auto "contato contato cancelar" auto / 4.4rem minmax(0, 1fr) auto;
+    gap: 0 .75rem;
+    padding: .8rem 0 .2rem;
+  }
+  .agendado-hora b { font-size: 2.3rem; }
+  .agendado-servico { align-self: start; line-height: 1.4; }
+  .agendado .contato-do-cliente { align-self: center; }
+
   .cadastro { margin-inline: calc(var(--margem) * -1); padding: 1.3rem var(--margem); }
   .cadastro-fim .botao { flex: 1 0 40%; }
-  .cadastrado { padding: .9rem 0; }
-  .afetados li a:not(.botao) { padding: .55rem 0; }
+  .desativar { margin-inline: auto; }
+}
+@media (max-width: 34rem) {
+  .painel-topo > .botao { display: inline-flex; }
+  .contador { top: -.25rem; left: calc(100% - 1.15rem); }
+}
+
+@media (max-width: 26rem) {
+  /* Os rótulos cabem numa linha, para os dois campos lado a lado ficarem na mesma altura */
+  .cadastro .campo > label { font-size: clamp(.875rem, 4.3vw, 1.0625rem); }
+  /* Sete numa linha ficariam estreitos demais para o dedo */
+  .opcoes-desenho, .opcoes-dias { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .contato-do-cliente, .agendado > .botao-texto { font-size: .9375rem; }
+}
+@media (max-width: 22rem) {
+  [data-periodos] { font-size: 1rem; }
+  .agendado-cliente b { font-size: 1.0625rem; }
+  .cadastrado { gap: .6rem; }
 }

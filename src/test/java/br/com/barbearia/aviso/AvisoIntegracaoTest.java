@@ -57,7 +57,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
         barbeiros, servicos RESTART IDENTITY;
         INSERT INTO barbeiros (nome, inicio_expediente, fim_expediente) VALUES ('Carlos', '09:00', '18:00');
         INSERT INTO servicos (nome, duracao_minutos, preco) VALUES ('Corte', 30, 45.00), ('Barba', 20, 30.00);
-        INSERT INTO barbeiros_servicos (barbeiro_id, servico_id) VALUES (1, 1), (1, 2);
+        INSERT INTO servicos (nome, duracao_minutos, preco, desenho)
+        VALUES ('Corte e barba', 45, 70.00, 'CORTE_E_BARBA'), ('Sobrancelha', 10, 15.00, 'SOBRANCELHA');
+        INSERT INTO barbeiros_servicos (barbeiro_id, servico_id) SELECT 1, id FROM servicos;
         INSERT INTO barbeiros_dias (barbeiro_id, dia) SELECT id, unnest(ARRAY ['SEGUNDA', 'TERCA', 'QUARTA', 'QUINTA',
         'SEXTA', 'SABADO', 'DOMINGO']) FROM barbeiros;""")
 class AvisoIntegracaoTest {
@@ -150,6 +152,15 @@ class AvisoIntegracaoTest {
         assertThat(proximoTexto()).doesNotContain(codigo)
                 .startsWith("Agendamento cancelado\nCliente: Maria\nTelefone: (21) 98888-7777\n")
                 .contains("\nServiço: Corte\nAdicionais: Barba\nBarbeiro: Carlos\n");
+    }
+
+    @Test
+    void avisaOComboCompletoComOServicoCadastradoEASobrancelha() throws Exception {
+        mvc.perform(post("/agendamentos/por-telefone").contentType(MediaType.APPLICATION_JSON).content("""
+                {"cliente": {"nome": "Maria", "telefone": "21988887777"}, "barbeiroId": 1, "servicoId": 3,
+                 "adicionalIds": [4], "inicio": "2030-01-15T14:00"}""")).andExpect(status().isCreated());
+
+        assertThat(proximoTexto()).contains("\nServiço: Corte e barba\nAdicionais: Sobrancelha\nBarbeiro: Carlos\n");
     }
 
     /** O PostgreSQL explica a recusa com o valor repetido, e o Hibernate copia a explicação para os logs. */

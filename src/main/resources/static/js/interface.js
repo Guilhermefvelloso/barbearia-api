@@ -50,9 +50,9 @@ export function dataExiste(texto) {
 export const dataPorExtenso = (data, opcoes = { weekday: 'long', day: 'numeric', month: 'long' }) =>
   new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', ...opcoes }).format(emUtc(data));
 
-/** "segunda-feira, 28 de dezembro, das 10:00 às 10:30": a linha só quebra depois de uma vírgula. */
-export const emTrechos = (texto) => criar('span', {}, texto.split(/(?<=,)( )/).map((trecho) =>
-  (trecho === ' ' ? trecho : criar('span', { class: 'trecho' }, trecho))));
+/** "segunda-feira, 28 de dezembro, das 10:00 às 10:30": a linha só quebra depois de uma vírgula. Um telefone não quebra. */
+export const emTrechos = (texto) => criar('span', {}, texto.split(', ').flatMap((trecho, i, { length }) =>
+  [i > 0 && ' ', criar('span', { class: 'trecho' }, i < length - 1 ? `${trecho},` : trecho)]));
 
 /** (21) 99999-1234 */
 export const telefone = (digitos) => digitos.replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3');
@@ -60,6 +60,10 @@ export const telefone = (digitos) => digitos.replace(/^(\d{2})(\d{4,5})(\d{4})$/
 export const hora = (dataHora) => dataHora.slice(11, 16);
 
 export const emMinutos = (horario) => Number(horario.slice(0, 2)) * 60 + Number(horario.slice(3, 5));
+
+/** O dia e a hora de agora na barbearia, escritos como nos agendamentos: "2027-01-15T14:05". */
+export const agora = () =>
+  `${hoje()}T${new Intl.DateTimeFormat('en-GB', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' }).format(new Date())}`;
 
 // ---------- Mensagens ----------
 
@@ -142,6 +146,15 @@ export const botao = (texto, aoClicar, classe = 'botao botao-contorno') =>
 
 export const link = (texto, href, classe = 'botao botao-contorno') => criar('a', { href, class: classe }, texto);
 
+const CELULAR = /^\d{2}9\d{8}$/;
+
+/** O telefone do cliente liga com um toque. Se for celular, ao lado há outro que abre a conversa no WhatsApp. */
+export const contatoDe = (nome, digitos) => criar('div', { class: 'contato-do-cliente' },
+  criar('a', { href: `tel:+55${digitos}`, 'aria-label': `Ligar para ${nome}, ${telefone(digitos)}` }, telefone(digitos)),
+  CELULAR.test(digitos) && criar('a', {
+    href: `https://wa.me/55${digitos}`, target: '_blank', rel: 'noopener', 'aria-label': `WhatsApp de ${nome}`,
+  }, 'WhatsApp'));
+
 /** Atalho que só aparece para quem entrou na área da barbearia. */
 export const linkDaArea = (texto, href) => link(texto, href, 'botao botao-contorno so-area');
 
@@ -161,6 +174,9 @@ export function avisar(texto, tipo = 'certo', acao) {
   avisos.replaceChildren(aviso);
   setTimeout(() => aviso.remove(), tipo === 'erro' || acao ? 12000 : 6000);
 }
+
+/** Tira o aviso que não vale mais, porque a pessoa já passou para outra coisa. */
+export const calar = () => avisos.replaceChildren();
 
 /** Pergunta antes de uma ação que não dá para desfazer. Resolve com true só se a pessoa confirmar. */
 export function confirmar({ titulo, texto, acao, voltar }) {
@@ -248,9 +264,57 @@ export function mascararTelefone(campo) {
   });
 }
 
+/** "Próximo" no teclado do celular vai para o outro campo, em vez de enviar pela metade. */
+export function irParaOProximo(campo, seguinte) {
+  campo.addEventListener('keydown', (evento) => {
+    if (evento.key !== 'Enter' || seguinte.value) return;
+    evento.preventDefault();
+    seguinte.focus();
+  });
+}
+
+/** No computador, dá para seguir digitando. No celular, o teclado que abre sem ninguém pedir cobre a tela. */
+export const comTeclado = () => window.matchMedia('(pointer: fine)').matches;
+
+/** O formulário fica guardado até alguém tocar no botão ao lado do título, que depois serve para cancelar. */
+export function guardarFormulario(formulario) {
+  const botaoDeAbrir = formulario.parentElement.querySelector('[data-abrir]');
+  const texto = [...botaoDeAbrir.childNodes];
+  const mudar = (aberto) => {
+    formulario.hidden = !aberto;
+    botaoDeAbrir.setAttribute('aria-expanded', String(aberto));
+    botaoDeAbrir.replaceChildren(...(aberto ? ['Cancelar'] : texto));
+  };
+  const abrir = () => {
+    calar(); // no celular, o aviso anterior cobriria os botões
+    mudar(true);
+    if (comTeclado()) formulario.querySelector('input').focus();
+  };
+  const guardar = () => {
+    formulario.reset();
+    mostrarErros(formulario);
+    formulario.querySelector('[data-aviso]').replaceChildren();
+    mudar(false);
+    botaoDeAbrir.focus({ preventScroll: true });
+  };
+  botaoDeAbrir.addEventListener('click', () => (formulario.hidden ? abrir() : guardar()));
+  formulario.addEventListener('keydown', ({ key }) => key === 'Escape' && guardar());
+
+  /** Depois de cadastrar: no computador, fica aberto para o próximo. No celular, dá lugar à lista. */
+  const concluir = () => {
+    if (!comTeclado()) {
+      guardar();
+      return;
+    }
+    formulario.reset();
+    formulario.querySelector('input').focus();
+  };
+  return { abrir, concluir, botaoDeAbrir };
+}
+
 /** Trava o botão enquanto a ação acontece, para um clique duplo não valer duas vezes. */
 export async function ocupar(botaoDaAcao, texto, acao) {
-  const original = botaoDaAcao.textContent;
+  const original = [...botaoDaAcao.childNodes];
   botaoDaAcao.style.minWidth = `${botaoDaAcao.offsetWidth}px`;
   botaoDaAcao.disabled = true;
   botaoDaAcao.textContent = texto;
@@ -258,7 +322,8 @@ export async function ocupar(botaoDaAcao, texto, acao) {
     return await acao();
   } finally {
     botaoDaAcao.disabled = false;
-    botaoDaAcao.textContent = original;
+    // Se a ação já deu outro texto ao botão, vale o novo
+    if (botaoDaAcao.textContent === texto) botaoDaAcao.replaceChildren(...original);
     botaoDaAcao.style.minWidth = '';
   }
 }

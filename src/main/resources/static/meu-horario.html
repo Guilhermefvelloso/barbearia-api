@@ -18,11 +18,6 @@
     } catch { /* navegação privada: segue no escuro */ }
   </script>
   <link rel="icon" href="/img/marca.svg" type="image/svg+xml">
-  <link rel="preload" href="/fontes/navalha.ttf" as="font" type="font/ttf" crossorigin>
-  <style>
-    /* Troca suave entre as páginas. Fica aqui, e não no CSS, para já valer no primeiro desenho da página. */
-    @media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
-  </style>
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/agendar.css">
   <script src="/js/gsap/gsap.min.js" defer></script>
@@ -54,34 +49,38 @@
     </nav>
   </header>
 
-  <main id="conteudo" class="agendar com-retrato">
-    <section class="etapa" data-busca aria-labelledby="titulo-busca">
-      <h1 id="titulo-busca" class="titulo titulo-menor entra" tabindex="-1">Meu horário</h1>
-      <p class="etapa-dica">Veja ou cancele o seu agendamento com o código que apareceu na confirmação.</p>
-      <form class="contato" novalidate>
-        <div class="campo">
-          <label for="codigo">Código</label>
-          <input id="codigo" name="codigo" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="30" required aria-describedby="codigo-erro codigo-dica">
-          <p class="campo-erro" id="codigo-erro"></p>
-          <p class="campo-dica" id="codigo-dica">São 10 letras e números. Perdeu o código? Fale com a barbearia.</p>
+  <main id="conteudo" class="em-bilhete">
+    <section class="bilhete papel" data-busca aria-labelledby="titulo-busca">
+      <div class="bilhete-foto noite">
+        <span class="foto"><img src="/img/fotos/generico.jpg" srcset="/img/fotos/generico-celular.jpg 480w, /img/fotos/generico.jpg 1000w" sizes="(min-width: 60rem) 41vw, 1px" alt="" width="1000" height="1250"></span>
+      </div>
+      <div class="bilhete-corpo">
+        <div class="pergunta">
+          <h1 id="titulo-busca" class="titulo" tabindex="-1">Meu horário</h1>
+          <p>Veja ou cancele o seu agendamento com o código que apareceu na confirmação.</p>
         </div>
-        <div class="campo">
-          <label for="telefone">Telefone com DDD</label>
-          <input id="telefone" name="telefone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="(21) 99999-1234" required aria-describedby="telefone-erro telefone-dica">
-          <p class="campo-erro" id="telefone-erro"></p>
-          <p class="campo-dica" id="telefone-dica">O mesmo que você usou para agendar.</p>
-        </div>
-        <div data-aviso></div>
-        <button class="botao botao-grande" type="submit">Ver meu horário</button>
-      </form>
+        <form class="formulario" novalidate>
+          <div class="campo">
+            <label for="codigo">Código</label>
+            <input id="codigo" name="codigo" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" enterkeyhint="next" spellcheck="false" maxlength="30" required aria-describedby="codigo-erro codigo-dica">
+            <p class="campo-erro" id="codigo-erro"></p>
+            <p class="campo-dica" id="codigo-dica">São 10 letras e números. Perdeu o código? Fale com a barbearia.</p>
+          </div>
+          <div class="campo">
+            <label for="telefone">Telefone com DDD</label>
+            <input id="telefone" name="telefone" type="tel" inputmode="tel" autocomplete="tel-national" enterkeyhint="go" placeholder="(21) 99999-1234" required aria-describedby="telefone-erro telefone-dica">
+            <p class="campo-erro" id="telefone-erro"></p>
+            <p class="campo-dica" id="telefone-dica">O mesmo que você usou para agendar.</p>
+          </div>
+          <div data-aviso></div>
+          <button class="botao botao-grande" type="submit">Ver meu horário</button>
+          <a class="voltar" href="/agendar.html">Ainda não agendou? Escolha um horário</a>
+        </form>
+      </div>
     </section>
 
-    <section class="etapa" data-achado aria-labelledby="titulo-achado" hidden>
-      <h1 id="titulo-achado" class="titulo titulo-menor" tabindex="-1"></h1>
-      <div data-conteudo></div>
-    </section>
-
-    <div class="retrato" data-retrato></div>
+    <!-- O mesmo bilhete da confirmação -->
+    <section class="bilhete papel" data-achado aria-labelledby="titulo-achado" hidden></section>
   <noscript><p class="sem-js">Ative o JavaScript do navegador para ver o seu horário.</p></noscript>
   </main>
 
