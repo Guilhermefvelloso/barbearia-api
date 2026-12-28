@@ -26,6 +26,11 @@ public record BarbeiroRequest(
         @NotNull(message = "Informe o fim do expediente")
         LocalTime fimExpediente,
 
+        @Schema(description = "Os dias da semana em que o barbeiro trabalha",
+                example = "[\"SEGUNDA\", \"TERCA\", \"QUARTA\", \"QUINTA\", \"SEXTA\", \"SABADO\"]")
+        @NotEmpty(message = "Escolha pelo menos um dia")
+        Set<@NotNull(message = "Informe o dia") DiaDaSemana> dias,
+
         @Schema(description = "Os serviços que o barbeiro faz", example = "[1, 2]")
         @NotEmpty(message = "Escolha pelo menos um serviço")
         Set<@NotNull(message = "Informe o serviço") Long> servicoIds) {

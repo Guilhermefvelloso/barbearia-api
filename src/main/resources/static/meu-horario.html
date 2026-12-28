@@ -3,10 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Meu horário | Barbearia</title>
+  <title>Meu horário | {{barbearia}}</title>
   <meta name="description" content="Veja ou cancele o seu agendamento com o código e o telefone.">
   <meta name="theme-color" content="#120a09">
   <meta name="color-scheme" content="dark">
+  <script>
+    // O tema guardado vale antes do primeiro desenho da página, para ela não piscar. O botão está em js/tema.js.
+    try {
+      if (localStorage.getItem('tema') === 'claro') {
+        document.documentElement.dataset.tema = 'claro';
+        document.querySelector('[name="color-scheme"]').content = 'light';
+        document.querySelector('[name="theme-color"]').content = '#f8f3ee';
+      }
+    } catch { /* navegação privada: segue no escuro */ }
+  </script>
   <link rel="icon" href="/img/marca.svg" type="image/svg+xml">
   <link rel="preload" href="/fontes/navalha.ttf" as="font" type="font/ttf" crossorigin>
   <style>
@@ -16,6 +26,7 @@
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/agendar.css">
   <script src="/js/gsap/gsap.min.js" defer></script>
+  <script src="/js/tema.js" type="module"></script>
   <script src="/js/area.js" type="module"></script>
   <script src="/js/meu-horario.js" type="module"></script>
   <script src="/js/barbearia.js" type="module"></script>
@@ -23,17 +34,23 @@
 <body>
   <a class="pular" href="#conteudo">Ir para o conteúdo</a>
   <header class="topo solido">
-    <a class="marca" href="/" aria-label="Barbearia, página inicial"><img src="/img/marca.svg" alt="" width="32" height="32"><span>Barbearia</span></a>
+    <a class="marca" href="/" aria-label="{{barbearia}}, página inicial"><img src="/img/marca.svg" alt="" width="32" height="32"><span>{{barbearia}}</span></a>
     <nav class="menu" aria-label="Principal">
       <a class="so-area" href="/agenda.html">Agenda</a>
       <a class="so-area" href="/cadastros.html">Cadastros</a>
       <a class="so-visita" href="/meu-horario.html" aria-current="page">Meu horário</a>
       <button class="so-area so-largo" type="button" data-sair>Sair</button>
+      <button class="tema" type="button" data-trocar-tema aria-label="Usar o tema claro" title="Usar o tema claro">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path class="sol" d="M12 7.6a4.4 4.4 0 1 0 0 8.8 4.4 4.4 0 0 0 0-8.8zM12 2v2.4M12 19.6V22M2 12h2.4M19.6 12H22M4.9 4.9l1.7 1.7M17.4 17.4l1.7 1.7M19.1 4.9l-1.7 1.7M6.6 17.4l-1.7 1.7"/>
+          <path class="lua" d="M20 14.2A8.4 8.4 0 0 1 9.8 4 8.4 8.4 0 1 0 20 14.2z"/>
+        </svg>
+      </button>
       <a class="botao" href="/agendar.html">Agendar<span class="so-largo"> horário</span></a>
     </nav>
   </header>
 
-  <main id="conteudo" class="agendar">
+  <main id="conteudo" class="agendar com-retrato">
     <section class="etapa" data-busca aria-labelledby="titulo-busca">
       <h1 id="titulo-busca" class="titulo titulo-menor entra" tabindex="-1">Meu horário</h1>
       <p class="etapa-dica">Veja ou cancele o seu agendamento com o código que apareceu na confirmação.</p>
@@ -59,11 +76,13 @@
       <h1 id="titulo-achado" class="titulo titulo-menor" tabindex="-1"></h1>
       <div data-conteudo></div>
     </section>
+
+    <div class="retrato" data-retrato></div>
   <noscript><p class="sem-js">Ative o JavaScript do navegador para ver o seu horário.</p></noscript>
   </main>
 
   <footer class="rodape">
-    <a class="marca" href="/" aria-label="Barbearia, página inicial"><img src="/img/marca.svg" alt="" width="32" height="32"><span>Barbearia</span></a>
+    <a class="marca" href="/" aria-label="{{barbearia}}, página inicial"><img src="/img/marca.svg" alt="" width="32" height="32"><span>{{barbearia}}</span></a>
     <nav aria-label="Rodapé">
       <ul>
         <li><a href="/">Início</a></li>
@@ -74,6 +93,7 @@
         <li class="so-visita"><a href="/agenda.html">Área da barbearia</a></li>
       </ul>
     </nav>
+    <p class="rodape-nota">Fotos ilustrativas</p>
   </footer>
 </body>
 </html>

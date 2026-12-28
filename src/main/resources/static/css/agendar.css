@@ -7,7 +7,7 @@
 .progresso ol { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .progresso li { --dente-da-etapa: var(--dente); --dentes-seguintes: var(--dente); transition: --dente-da-etapa .4s, --dentes-seguintes .4s .1s; }
 .progresso .feita { --dente-da-etapa: var(--latao); --dentes-seguintes: var(--latao); }
-.progresso .atual { --dente-da-etapa: var(--latao-claro); }
+.progresso .atual { --dente-da-etapa: var(--dourado); }
 .progresso button {
   display: block;
   width: 100%;
@@ -22,7 +22,7 @@
   content: "";
   display: block;
   height: 2.4rem;
-  border-top: 5px solid var(--laca-alta);
+  border-top: 5px solid var(--espinha);
   background:
     linear-gradient(var(--dente-da-etapa) 0 0) 0 0 / 3px 100% no-repeat,
     repeating-linear-gradient(90deg, var(--dentes-seguintes) 0 3px, transparent 3px 20%) 0 0 / 100% 55% no-repeat;
@@ -41,15 +41,27 @@
 }
 .etapas { min-height: 62svh; }
 .etapa > :is(h1, h2) { margin-bottom: 1.1rem; }
-.etapa-dica { max-width: 38rem; margin-bottom: 1.2rem; color: var(--camisa-suave); }
-.etapa [data-aviso]:not(:empty) { margin-bottom: 1.4rem; }
-.voltar { margin-top: 1.6rem; }
+.etapa-dica { max-width: 40rem; margin-bottom: 1.2rem; color: var(--camisa-suave); }
+.etapa [data-aviso]:not(:empty) { max-width: 44rem; margin-bottom: 1.4rem; }
+.voltar { margin: 1.6rem 0 0 -.2rem; } /* o texto, e não a área de toque, fica na margem */
 
-/* Serviço e barbeiro */
-.escolhas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: .8rem; }
+/* No computador, uma foto ocupa o lugar da ficha onde só há um formulário ou um agendamento. Começa na altura das letras do título. */
+.retrato { display: none; aspect-ratio: 4 / 5; margin-top: .85rem; }
+.retrato .foto { height: 100%; border-radius: 2px; }
+.retrato .icone { width: 45%; }
+@media not all and (max-width: 60rem) {
+  .com-retrato, [data-atual="confirmacao"] .agendar-corpo { display: grid; grid-template-columns: minmax(0, 1fr) min(26vw, 24rem); column-gap: clamp(2rem, 5vw, 5rem); align-items: start; }
+  .com-retrato .retrato, [data-atual="confirmacao"] .retrato { display: block; grid-area: 1 / 2 / span 2; }
+}
+
+/* Serviço, adicionais e barbeiro */
+.escolhas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18.5rem), 1fr)); gap: .8rem; }
+.escolhas li { container-type: inline-size; }
 .escolha {
+  --letra: 3.5rem;
+  position: relative;
   display: grid;
-  grid-template-columns: 1fr auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-content: space-between;
   align-items: baseline;
   gap: .5rem 1rem;
@@ -65,18 +77,42 @@
   text-align: left;
   cursor: pointer;
 }
-.escolha b { grid-column: 1 / -1; color: var(--camisa); font: 400 3.5rem/1 var(--letreiro); text-transform: uppercase; overflow-wrap: anywhere; }
-.escolha-preco { color: var(--latao-claro); font-weight: 600; }
-/* Com o desenho ao lado, a letra diminui só o necessário para a maior palavra caber */
-.escolhas li { container-type: inline-size; }
-.escolha .com-icone { grid-column: 1 / -1; }
-.escolha .com-icone b { min-width: 0; font-size: clamp(1.6rem, calc((100cqi - 6.7rem - var(--caixa, 0rem)) / (var(--letras) * .4)), 3.5rem); }
-.escolha .icone { width: 3.4rem; }
-.escolha[disabled] { opacity: .4; cursor: default; }
+.escolha b { color: var(--camisa); font: 400 var(--letra)/1 var(--letreiro); text-transform: uppercase; overflow-wrap: anywhere; }
+.escolha > span { grid-column: 1 / -1; }
 
-/* Adicionais: a caixinha fica no canto do cartão, e o total acompanha a lista no fim da tela, sem cobrir o cartão em foco */
-.escolha:has(.caixinha) { --caixa: 1.85rem; scroll-margin-bottom: 7.5rem; }
-.escolha .caixinha { align-self: start; margin-left: auto; }
+/* Um serviço tem a foto de um lado e os dados do outro. A letra diminui só o necessário para a maior palavra caber. */
+.escolha:has(.foto) {
+  --foto: clamp(5.5rem, 26cqi, 7rem);
+  grid-template: 1fr auto / var(--foto) minmax(0, 1fr) auto;
+  gap: .4rem 1.1rem;
+  min-height: 0;
+  padding: 0 1.1rem 0 0;
+}
+.escolha > .foto { grid-area: 1 / 1 / 3 / 2; align-self: stretch; min-height: calc(var(--foto) * 1.22); border-radius: 2px 0 0 2px; }
+.escolha .icone { width: 3.4rem; }
+.escolha:has(.foto) b { padding-top: .9rem; font-size: clamp(1.6rem, calc((100cqi - var(--foto) - 4.9rem) / (var(--letras) * .4)), var(--letra)); }
+.escolha > .escolha-dados { grid-area: 2 / 2 / 3 / -1; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 1rem; padding-bottom: .8rem; }
+.escolha-preco { color: var(--destaque); font: 400 1.8rem/1.1 var(--letreiro); }
+
+/* A marca de feito fica no canto. Nas listas em que só se escolhe um, ela só aparece no escolhido. */
+.escolha .caixinha { align-self: start; width: 1.6rem; height: 1.6rem; }
+.escolha .caixinha::before { margin-top: -.25rem; scale: 1.5; }
+.escolha:has(.foto) .caixinha { margin-top: 1.1rem; }
+.uma-so [aria-pressed="false"] .caixinha { visibility: hidden; }
+
+/* O escolhido: moldura por cima da foto, fundo de latão e as outras fotos mais discretas */
+.escolha[aria-pressed="true"], .dia[aria-pressed="true"], .horario[aria-pressed="true"] { background: var(--escolhido); }
+.escolha[aria-pressed="true"]::after { content: ""; position: absolute; inset: 0; border: 3px solid var(--latao); border-radius: inherit; }
+.uma-so:has([aria-pressed="true"]) [aria-pressed="false"] .foto { filter: saturate(.35) brightness(.7); }
+
+/* Não dá para marcar: a cor sai da foto, mas o texto continua legível */
+.escolha[disabled] { background: none; box-shadow: inset 0 0 0 1px var(--risco); color: var(--camisa-apagada); cursor: default; }
+.escolha[disabled] :is(b, .escolha-preco) { color: inherit; }
+.escolha[disabled] .foto { filter: grayscale(1) brightness(.55); }
+.escolha[disabled] .caixinha { visibility: hidden; }
+
+/* Adicionais: o total acompanha a lista no fim da tela, sem cobrir o cartão em foco */
+.escolhas:not(.uma-so) .escolha { scroll-margin-bottom: 7.5rem; }
 .escolhas + .etapa-dica { margin: 1rem 0 0; }
 .soma {
   position: sticky;
@@ -91,7 +127,7 @@
   border-top: 1px solid var(--risco);
   background: var(--fundo);
 }
-.soma p { display: flex; flex-wrap: wrap; gap: 0 1.6rem; color: var(--latao-claro); font: 400 2.8rem/1.1 var(--letreiro); text-transform: uppercase; }
+.soma p { display: flex; flex-wrap: wrap; gap: 0 1.6rem; color: var(--destaque); font: 400 2.8rem/1.1 var(--letreiro); text-transform: uppercase; }
 
 /* Data */
 .dias { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(.35rem, .9vw, .7rem); }
@@ -108,11 +144,14 @@
   line-height: 1.3;
   cursor: pointer;
 }
-.dia b { color: var(--latao-claro); font: 400 2.7rem/1.1 var(--letreiro); }
-/* Os dias com vaga têm um fio dourado em cima. Os lotados ficam apagados e riscados. */
-.dia:not([disabled]) { box-shadow: inset 0 3px 0 var(--latao); }
-.dia[disabled] { background: none; opacity: .5; cursor: default; }
-.dia[disabled] b { color: inherit; text-decoration: line-through; text-decoration-thickness: 2px; }
+.dia b { color: var(--dourado); font: 400 2.7rem/1.1 var(--letreiro); }
+/* Os dias com vaga têm um fio dourado em cima. Os lotados ficam riscados. Os fechados ficam hachurados e dizem "Fechado". */
+.dia-livre { box-shadow: inset 0 3px 0 var(--latao); }
+.dia[disabled] { background: none; color: var(--camisa-apagada); cursor: default; }
+.dia[disabled] b { color: inherit; }
+.dia-lotado b { text-decoration: line-through; text-decoration-thickness: 2px; }
+.dia.dia-fechado { container-type: inline-size; background: repeating-linear-gradient(135deg, var(--dente) 0 1px, transparent 1px .5rem); color: var(--camisa-suave); }
+.dia-fechado span:last-child { font-size: min(.875rem, 25cqi); line-height: calc(.875rem * 1.3); }
 .outra-data { display: flex; flex-wrap: wrap; align-items: start; gap: .8rem; margin-top: 1.8rem; }
 .outra-data .campo { flex: 0 1 13rem; }
 .outra-data .botao { min-height: 3.1rem; margin-top: 1.95rem; }
@@ -133,11 +172,12 @@
 }
 .ocupado { background: linear-gradient(var(--dente) 0 0) center / .9rem 2px no-repeat; }
 
-.escolha[aria-pressed="true"], .dia[aria-pressed="true"], .horario[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--latao); }
+.dia[aria-pressed="true"], .horario[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--latao); }
 
 /* Contato */
 .contato { display: grid; justify-items: start; gap: 1.3rem; }
 .contato .campo { width: min(100%, 27rem); }
+.contato [data-aviso]:empty { display: none; }
 
 /* Revisão */
 .revisao { max-width: 44rem; margin-bottom: 1.8rem; border-top: 1px solid var(--risco); }
@@ -159,7 +199,7 @@
 .ficha .valor { font-weight: 600; overflow-wrap: anywhere; }
 .ficha .falta { color: var(--camisa-suave); }
 
-[data-atual="confirmacao"] .agendar-corpo, [data-atual="pronto"] .agendar-corpo { grid-template-columns: minmax(0, 1fr); }
+[data-atual="pronto"] .agendar-corpo { grid-template-columns: minmax(0, 1fr); }
 [data-atual="confirmacao"] .ficha, [data-atual="pronto"] .ficha { display: none; }
 
 /* Pronto */
@@ -174,8 +214,12 @@
 
 @media (hover: hover) {
   .escolha, .dia, .horario { transition: background-color .15s; }
-  :is(.escolha, .dia, .horario):not([disabled]):hover { background: var(--laca-alta); }
-  .progresso button:not([disabled]):hover, .ficha button:hover .valor { color: var(--latao-claro); }
+  :is(.escolha, .dia, .horario):not([disabled], [aria-pressed="true"]):hover { background: var(--laca-alta); }
+  .escolha .foto { transition: filter .25s; }
+  .escolha .foto img { transition: scale .6s cubic-bezier(.2, .7, .3, 1); }
+  .escolha:not([disabled]):hover .foto { filter: none; }
+  .escolha:not([disabled]):hover .foto img { scale: 1.06; }
+  .progresso button:not([disabled]):hover, .ficha button:hover .valor { color: var(--destaque); }
 }
 
 @media (max-width: 60rem) {
@@ -196,14 +240,12 @@
   .progresso span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .progresso button { min-height: 2.75rem; }
   .progresso-texto { display: block; color: var(--camisa-suave); font-size: .9375rem; }
-  .escolha { min-height: 0; padding: .85rem 1.1rem; }
-  .escolha b { font-size: 2.6rem; }
-  .escolha .com-icone b { font-size: clamp(1.6rem, calc((100cqi - 5.9rem - var(--caixa, 0rem)) / (var(--letras) * .4)), 2.6rem); }
+  .escolha { --letra: 2.6rem; min-height: 0; padding: .85rem 1.1rem; }
   .escolha .icone { width: 2.75rem; }
   .soma p { display: grid; font-size: 2.1rem; }
   .dia b { font-size: 2.1rem; }
   .horarios { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .contato .botao, .etapa [data-confirmar], .pronto-acoes .botao { width: 100%; }
+  .contato :is(.campo, .botao, [data-aviso]), .etapa [data-confirmar], .pronto-acoes .botao { width: 100%; }
   .outra-data .campo { flex: 1 1 9rem; }
   .revisao > div { grid-template-columns: 5.6rem minmax(0, 1fr); }
   .pronto h2 { font-size: min(calc((100vw - 2 * var(--margem)) / 3.35), 20svh); }

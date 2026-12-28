@@ -1,10 +1,15 @@
 import { api } from './api.js';
 import { DESENHOS, icone, mexer, sugerirDesenho } from './desenhos.js';
+import { mostrarFechamento } from './fechamento.js';
 import {
-  aoVoltar, avisar, botao, carregar, conferirNome, confirmar, criar, duracao,
+  aoVoltar, avisar, botao, carregar, conferirNome, confirmar, criar, duracao, emTrechos,
   listaVazia, mostrarErros, mostrarEstado, ocupar, preco, retirar,
 } from './interface.js';
 import { atualizarLinhas, fechar, substituir, trocarLinha } from './movimento.js';
+import { comMaiuscula, DIAS_DA_SEMANA, expediente } from './regras.js';
+
+// Como os barbeiros que já estavam cadastrados quando os dias passaram a existir
+const DIAS_DE_COSTUME = DIAS_DA_SEMANA.map(([dia]) => dia).filter((dia) => dia !== 'DOMINGO');
 
 // O que a API respondeu por último. Cada lista precisa da outra: os barbeiros mostram os serviços que fazem,
 // e os serviços avisam quando ninguém faz.
@@ -18,9 +23,9 @@ const cadastros = [
     editar: api.editarBarbeiro,
     desativar: api.desativarBarbeiro,
     reativar: api.reativarBarbeiro,
-    resumo: ({ nome, inicioExpediente, fimExpediente }) => [
-      criar('b', {}, nome),
-      criar('span', {}, `das ${inicioExpediente} às ${fimExpediente}`),
+    resumo: (barbeiro) => [
+      criar('b', {}, barbeiro.nome),
+      emTrechos(expediente(barbeiro)),
     ],
     extra: ({ servicos }) => (servicos.length
       ? criar('ul', { class: 'servicos-feitos', 'aria-label': 'Serviços que faz' }, servicos.map((servico) =>
@@ -30,19 +35,22 @@ const cadastros = [
       nome: campos.get('nome').trim(),
       inicioExpediente: campos.get('inicioExpediente'),
       fimExpediente: campos.get('fimExpediente'),
+      dias: campos.getAll('dias'),
       servicoIds: campos.getAll('servicoIds').map(Number),
     }),
-    conferir: ({ nome, inicioExpediente, fimExpediente, servicoIds }) => ({
+    conferir: ({ nome, inicioExpediente, fimExpediente, dias, servicoIds }) => ({
       nome: conferirNome(nome),
       inicioExpediente: inicioExpediente ? '' : 'Informe o início do expediente',
       fimExpediente: !fimExpediente ? 'Informe o fim do expediente'
         : inicioExpediente && fimExpediente <= inicioExpediente ? 'O fim precisa ser depois do início' : '',
+      dias: dias.length ? '' : 'Escolha pelo menos um dia',
       servicoIds: servicoIds.length ? '' : 'Escolha pelo menos um serviço',
     }),
     preencher({ elements: campos }, barbeiro) {
       campos.inicioExpediente.value = barbeiro.inicioExpediente;
       campos.fimExpediente.value = barbeiro.fimExpediente;
     },
+    aoPreparar: prepararDias,
     aoMostrar: (formulario, barbeiro) => mostrarServicosParaMarcar(formulario, barbeiro?.servicos.map(({ id }) => id)),
     carregando: 'Carregando os barbeiros…',
     falha: 'Não deu para mostrar os barbeiros.',
@@ -105,6 +113,8 @@ function listar({ mostrarEspera = false } = {}) {
       mostrar();
     },
   }));
+  // Mudar os dias de um barbeiro pode deixar alguém marcado num dia em que ele não atende mais
+  tudo.then(({ barbeiros }) => mostrarFechamento(barbeiros), () => {});
 }
 
 const alguemFaz = (servicoId) => dados.barbeiros.some(({ servicos }) => servicos.some(({ id }) => id === servicoId));
@@ -317,7 +327,14 @@ function prepararCadastro(tipo, opcoes) {
   return { opcoes, estado, lista, mostrar };
 }
 
-// ---------- Serviços do barbeiro ----------
+// ---------- Dias e serviços do barbeiro ----------
+
+function prepararDias(formulario, barbeiro) {
+  const marcados = barbeiro?.dias ?? DIAS_DE_COSTUME;
+  formulario.querySelector('[data-dias]').replaceChildren(...DIAS_DA_SEMANA.map(([dia, nome]) => criar('label', { class: 'opcao' },
+    criar('input', { type: 'checkbox', name: 'dias', value: dia, checked: marcados.includes(dia), 'aria-label': comMaiuscula(nome) }),
+    criar('span', {}, comMaiuscula(nome.slice(0, 3))))));
+}
 
 /** Um botão de marcar para cada serviço ativo. Se a lista mudou, o que já estava marcado continua. */
 function mostrarServicosParaMarcar(formulario, marcados) {

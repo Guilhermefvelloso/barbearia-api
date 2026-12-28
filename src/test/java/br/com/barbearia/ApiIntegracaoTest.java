@@ -47,8 +47,8 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @Import(ComoAdministrador.class)
 @Testcontainers(disabledWithoutDocker = true)
 @Sql(statements = """
-        TRUNCATE agendamentos_adicionais, agendamentos, barbeiros_servicos, clientes, barbeiros, servicos
-        RESTART IDENTITY;""")
+        TRUNCATE agendamentos_adicionais, agendamentos, datas_fechadas, barbeiros_dias, barbeiros_servicos, clientes,
+        barbeiros, servicos RESTART IDENTITY;""")
 class ApiIntegracaoTest {
 
     @Container
@@ -120,7 +120,8 @@ class ApiIntegracaoTest {
         cadastrarServico("Corte", "CORTE");
 
         enviar(post("/barbeiros"), """
-                {"nome": "Carlos", "inicioExpediente": "18:00", "fimExpediente": "09:00", "servicoIds": [1]}""")
+                {"nome": "Carlos", "inicioExpediente": "18:00", "fimExpediente": "09:00", "dias": ["SEXTA"],
+                 "servicoIds": [1]}""")
                 .andExpect(status().is(422));
     }
 
@@ -162,7 +163,8 @@ class ApiIntegracaoTest {
                 .andExpect(jsonPath("$[1].servicos[*].id", contains(3)));
 
         enviar(put("/barbeiros/1"), """
-                {"nome": "Carlos", "inicioExpediente": "10:00", "fimExpediente": "19:00", "servicoIds": [1, 3]}""")
+                {"nome": "Carlos", "inicioExpediente": "10:00", "fimExpediente": "19:00", "dias": ["SEXTA"],
+                 "servicoIds": [1, 3]}""")
                 .andExpect(status().isOk());
 
         mvc.perform(get("/barbeiros/1"))
@@ -175,9 +177,52 @@ class ApiIntegracaoTest {
     @ValueSource(strings = {"", ", \"servicoIds\": null", ", \"servicoIds\": []"})
     void exigePeloMenosUmServicoNoBarbeiro(String servicos) throws Exception {
         enviar(post("/barbeiros"), """
-                {"nome": "Carlos", "inicioExpediente": "09:00", "fimExpediente": "18:00"%s}""".formatted(servicos))
+                {"nome": "Carlos", "inicioExpediente": "09:00", "fimExpediente": "18:00", "dias": ["SEXTA"]%s}"""
+                .formatted(servicos))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.campos.servicoIds").value("Escolha pelo menos um serviço"));
+    }
+
+    @Test
+    void mostraETrocaOsDiasDeCadaBarbeiroNaOrdemDaSemana() throws Exception {
+        cadastrarServico("Corte", "CORTE");
+        String json = """
+                {"nome": "Carlos", "inicioExpediente": "09:00", "fimExpediente": "18:00", "dias": [%s],
+                 "servicoIds": [1]}""";
+        enviar(post("/barbeiros"), json.formatted("\"SABADO\", \"TERCA\", \"SABADO\""))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.dias", contains("TERCA", "SABADO")));
+        cadastrarBarbeiro("Pedro", "1");
+
+        enviar(put("/barbeiros/1"), json.formatted("\"DOMINGO\", \"SEGUNDA\"")).andExpect(status().isOk());
+
+        mvc.perform(get("/barbeiros"))
+                .andExpect(jsonPath("$[0].dias", contains("SEGUNDA", "DOMINGO")))
+                .andExpect(jsonPath("$[1].dias", contains("SEXTA")));
+        mvc.perform(get("/barbeiros/1")).andExpect(jsonPath("$.dias", contains("SEGUNDA", "DOMINGO")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", ", \"dias\": null", ", \"dias\": []"})
+    void exigePeloMenosUmDiaDeTrabalho(String dias) throws Exception {
+        cadastrarServico("Corte", "CORTE");
+
+        enviar(post("/barbeiros"), """
+                {"nome": "Carlos", "inicioExpediente": "09:00", "fimExpediente": "18:00", "servicoIds": [1]%s}"""
+                .formatted(dias))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.campos.dias").value("Escolha pelo menos um dia"));
+        mvc.perform(get("/barbeiros")).andExpect(jsonPath("$", empty()));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"\"FERIADO\"", "\"segunda\"", "null"})
+    void recusaDiaQueNaoExiste(String dia) throws Exception {
+        cadastrarServico("Corte", "CORTE");
+
+        enviar(post("/barbeiros"), """
+                {"nome": "Carlos", "inicioExpediente": "09:00", "fimExpediente": "18:00", "dias": [%s],
+                 "servicoIds": [1]}""".formatted(dia)).andExpect(status().isBadRequest());
     }
 
     @Test
@@ -187,7 +232,8 @@ class ApiIntegracaoTest {
         cadastrarBarbeiro("Carlos", "1");
         mvc.perform(delete("/servicos/2")).andExpect(status().isNoContent());
         String json = """
-                {"nome": "Carlos", "inicioExpediente": "09:00", "fimExpediente": "18:00", "servicoIds": [1, %s]}""";
+                {"nome": "Carlos", "inicioExpediente": "09:00", "fimExpediente": "18:00", "dias": ["SEXTA"],
+                 "servicoIds": [1, %s]}""";
 
         enviar(put("/barbeiros/1"), json.formatted(99))
                 .andExpect(status().isNotFound())
@@ -210,7 +256,8 @@ class ApiIntegracaoTest {
         mvc.perform(get("/servicos")).andExpect(jsonPath("$[*].nome", contains("Corte")));
         mvc.perform(get("/servicos?ativo=false")).andExpect(jsonPath("$[*].nome", contains("Luzes")));
         enviar(put("/barbeiros/1"), """
-                {"nome": "Carlos", "inicioExpediente": "09:00", "fimExpediente": "18:00", "servicoIds": [1]}""")
+                {"nome": "Carlos", "inicioExpediente": "09:00", "fimExpediente": "18:00", "dias": ["SEXTA"],
+                 "servicoIds": [1]}""")
                 .andExpect(jsonPath("$.servicos[*].nome", contains("Corte")));
 
         mvc.perform(patch("/servicos/2/reativar"))
@@ -260,7 +307,8 @@ class ApiIntegracaoTest {
 
     private ResultActions cadastrarBarbeiro(String nome, String servicoIds) throws Exception {
         return enviar(post("/barbeiros"), """
-                {"nome": "%s", "inicioExpediente": "09:00", "fimExpediente": "18:00", "servicoIds": [%s]}"""
+                {"nome": "%s", "inicioExpediente": "09:00", "fimExpediente": "18:00", "dias": ["SEXTA"],
+                 "servicoIds": [%s]}"""
                 .formatted(nome, servicoIds))
                 .andExpect(status().isCreated());
     }

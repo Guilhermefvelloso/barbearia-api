@@ -41,4 +41,12 @@ public class HorarioLivreController {
             @RequestParam(defaultValue = "") Set<@NotNull Long> adicionalIds) {
         return service.listarDiasLivres(id, de, ate, servicoId, adicionalIds);
     }
+
+    /** Os dias do período em que o barbeiro não atende. Não diz o motivo, que é só da barbearia. */
+    @GetMapping("/dias-fechados")
+    public List<LocalDate> listarDiasFechados(@PathVariable Long id,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate de,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate ate) {
+        return service.listarDiasFechados(id, de, ate);
+    }
 }

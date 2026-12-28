@@ -1,24 +1,25 @@
 // Um agendamento como o cliente vê: na revisão, na confirmação e em Meu horário.
 import { icone } from './desenhos.js';
-import { criar, dataPorExtenso, duracao, emMinutos, hora, preco } from './interface.js';
+import { criar, dataPorExtenso, duracao, emMinutos, emTrechos, hora, preco } from './interface.js';
 
 /** "Corte + Barba", com o serviço principal primeiro. */
 export const nomesDosServicos = ({ servicoNome, adicionais }) =>
   [servicoNome, ...adicionais.map(({ nome }) => nome)].join(' + ');
 
-const comDesenho = (nome, desenho) =>
-  criar('span', { class: 'com-icone', 'data-mexe': true }, icone(desenho), criar('span', {}, nome));
+/** O preço de cada um só existe na revisão. Depois de agendado, vale o total, mesmo que o cadastro mude. */
+const comDesenho = (nome, desenho, valor) => criar('span', { class: 'com-icone', 'data-mexe': true },
+  icone(desenho), criar('span', {}, valor === undefined ? nome : `${nome}, ${preco(valor)}`));
 
 /** Na revisão, `trocar` cria o botão que volta a uma etapa e `contato` traz as linhas de quem vem. */
 export function detalhes(agendado, { trocar, contato = [] } = {}) {
-  const { servicoNome, servicoDesenho, adicionais, barbeiroNome, inicio, fim } = agendado;
+  const { servicoNome, servicoDesenho, servicoPreco, adicionais, barbeiroNome, inicio, fim } = agendado;
   const linhas = [
-    ['Serviço', 'servico', comDesenho(servicoNome, servicoDesenho)],
+    ['Serviço', 'servico', comDesenho(servicoNome, servicoDesenho, servicoPreco)],
     (adicionais.length > 0 || trocar) && ['Adicionais', 'adicionais', adicionais.length
-      ? criar('span', { class: 'varios' }, adicionais.map(({ nome, desenho }) => comDesenho(nome, desenho)))
+      ? criar('span', { class: 'varios' }, adicionais.map((outro) => comDesenho(outro.nome, outro.desenho, outro.preco)))
       : 'Nenhum'],
     ['Barbeiro', 'barbeiro', barbeiroNome],
-    ['Horário', 'horario', `${dataPorExtenso(inicio.slice(0, 10))}, das ${hora(inicio)} às ${hora(fim)}`],
+    ['Horário', 'horario', emTrechos(`${dataPorExtenso(inicio.slice(0, 10))}, das ${hora(inicio)} às ${hora(fim)}`)],
     ['Total', null, `${duracao(emMinutos(hora(fim)) - emMinutos(hora(inicio)))}, ${preco(agendado.preco)}`],
     ...contato,
   ];

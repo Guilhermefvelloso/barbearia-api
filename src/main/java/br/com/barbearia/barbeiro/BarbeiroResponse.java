@@ -2,6 +2,7 @@ package br.com.barbearia.barbeiro;
 
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Set;
 
 import br.com.barbearia.servico.Desenho;
 import br.com.barbearia.servico.Servico;
@@ -13,6 +14,7 @@ public record BarbeiroResponse(
         String nome,
         @Schema(type = "string", example = "09:00") @JsonFormat(pattern = "HH:mm") LocalTime inicioExpediente,
         @Schema(type = "string", example = "18:00") @JsonFormat(pattern = "HH:mm") LocalTime fimExpediente,
+        @Schema(description = "Os dias da semana em que trabalha, de segunda a domingo") Set<DiaDaSemana> dias,
         boolean ativo,
         @Schema(description = "Os serviços ativos que o barbeiro faz") List<ServicoFeito> servicos) {
 
@@ -21,7 +23,7 @@ public record BarbeiroResponse(
 
     static BarbeiroResponse de(Barbeiro barbeiro) {
         return new BarbeiroResponse(barbeiro.getId(), barbeiro.getNome(), barbeiro.getInicioExpediente(),
-                barbeiro.getFimExpediente(), barbeiro.isAtivo(), servicosAtivos(barbeiro));
+                barbeiro.getFimExpediente(), barbeiro.getDias(), barbeiro.isAtivo(), servicosAtivos(barbeiro));
     }
 
     private static List<ServicoFeito> servicosAtivos(Barbeiro barbeiro) {

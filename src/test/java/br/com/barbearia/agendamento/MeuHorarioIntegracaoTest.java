@@ -44,12 +44,14 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @Import(ComoAdministrador.class)
 @Testcontainers(disabledWithoutDocker = true)
 @Sql(statements = """
-        TRUNCATE agendamentos_adicionais, agendamentos, barbeiros_servicos, clientes, barbeiros, servicos
-        RESTART IDENTITY;
+        TRUNCATE agendamentos_adicionais, agendamentos, datas_fechadas, barbeiros_dias, barbeiros_servicos, clientes,
+        barbeiros, servicos RESTART IDENTITY;
         INSERT INTO barbeiros (nome, inicio_expediente, fim_expediente) VALUES ('Carlos', '09:00', '18:00');
         INSERT INTO servicos (nome, duracao_minutos, preco, desenho)
         VALUES ('Corte', 30, 45.00, 'CORTE'), ('Barba', 20, 30.00, 'BARBA');
-        INSERT INTO barbeiros_servicos (barbeiro_id, servico_id) VALUES (1, 1), (1, 2);""")
+        INSERT INTO barbeiros_servicos (barbeiro_id, servico_id) VALUES (1, 1), (1, 2);
+        INSERT INTO barbeiros_dias (barbeiro_id, dia) SELECT id, unnest(ARRAY ['SEGUNDA', 'TERCA', 'QUARTA', 'QUINTA',
+        'SEXTA', 'SABADO', 'DOMINGO']) FROM barbeiros;""")
 class MeuHorarioIntegracaoTest {
 
     private static final String MARIA = "21988887777";

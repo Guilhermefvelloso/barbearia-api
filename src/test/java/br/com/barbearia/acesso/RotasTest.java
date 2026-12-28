@@ -1,15 +1,20 @@
 package br.com.barbearia.acesso;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.startsWith;
 import static org.junit.jupiter.api.DynamicTest.dynamicTest;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -55,12 +60,14 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker = true)
 @Sql(statements = """
-        TRUNCATE agendamentos_adicionais, agendamentos, barbeiros_servicos, clientes, barbeiros, servicos
-        RESTART IDENTITY;
+        TRUNCATE agendamentos_adicionais, agendamentos, datas_fechadas, barbeiros_dias, barbeiros_servicos, clientes,
+        barbeiros, servicos RESTART IDENTITY;
         INSERT INTO clientes (nome, telefone) VALUES ('Maria', '21988887777');
         INSERT INTO barbeiros (nome, inicio_expediente, fim_expediente) VALUES ('Carlos', '09:00', '18:00');
         INSERT INTO servicos (nome, duracao_minutos, preco) VALUES ('Corte', 30, 45.00);
         INSERT INTO barbeiros_servicos (barbeiro_id, servico_id) VALUES (1, 1);
+        INSERT INTO barbeiros_dias (barbeiro_id, dia) SELECT id, unnest(ARRAY ['SEGUNDA', 'TERCA', 'QUARTA', 'QUINTA',
+        'SEXTA', 'SABADO', 'DOMINGO']) FROM barbeiros;
         INSERT INTO agendamentos (cliente_id, barbeiro_id, servico_id, inicio, fim, preco)
         VALUES (1, 1, 1, '2030-01-15 09:00', '2030-01-15 09:30', 45.00);""")
 class RotasTest {
@@ -73,6 +80,7 @@ class RotasTest {
             new Rota("GET", "/barbeiros"),
             new Rota("GET", "/barbeiros/{id}/horarios-livres"),
             new Rota("GET", "/barbeiros/{id}/dias-livres"),
+            new Rota("GET", "/barbeiros/{id}/dias-fechados"),
             new Rota("POST", "/agendamentos/por-telefone"),
             new Rota("POST", "/meu-horario"),
             new Rota("POST", "/meu-horario/cancelar"));
@@ -95,7 +103,7 @@ class RotasTest {
         }
     }
 
-    /** Faz o papel de um endpoint novo, que ninguém pôs em lista nenhuma. */
+    /** Faz o papel de um endpoint novo, que ninguém pôs em lista nenhuma. A página nova é a pagina-nova.html dos testes. */
     @TestConfiguration
     static class EndpointNovo {
 
@@ -169,15 +177,15 @@ class RotasTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"/servicos?ativo=false", "/barbeiros?ativo=false", "/servicos?ativo=true",
-            "/barbeiros?ativo", "/servicos/", "/SERVICOS", "/servicos/1", "/barbeiros/1", "/nao-existe"})
-    void oRestoDosCadastrosEOQueNaoExisteTambemPedemLogin(String caminho) throws Exception {
+            "/barbeiros?ativo", "/servicos/1", "/barbeiros/1", "/datas-fechadas", "/agendamentos/em-dias-fechados"})
+    void oRestoDosCadastrosTambemPedeLogin(String caminho) throws Exception {
         mvc.perform(get(caminho)).andExpect(status().isUnauthorized());
     }
 
     /** Quem vigia se o site está no ar costuma usar HEAD. */
     @ParameterizedTest
     @CsvSource({"/, 200", "/agendar.html, 200", "/servicos, 200", "/servicos?ativo=false, 401", "/agenda.html, 401",
-            "/clientes, 401"})
+            "/clientes, 401", "/nao-existe, 404"})
     void oHeadSegueAsRegrasDoGet(String caminho, int esperado) throws Exception {
         mvc.perform(head(caminho)).andExpect(status().is(esperado));
     }
@@ -190,11 +198,51 @@ class RotasTest {
         mvc.perform(get(URI.create(caminho))).andExpect(status().isBadRequest());
     }
 
+    // ---------- Endereços que não existem ----------
+
+    /**
+     * Inclui os quase iguais aos que existem e os malformados. O /meu-horario existe, mas só recebe dados: não é uma
+     * página.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"/nao-existe", "/nao/existe/aqui", "/nao-existe.html", "/agenda", "/agendar", "/servicos/",
+            "/SERVICOS", "/css/nao-existe.css", "/error/404", "/paginas/404.html", "/p%C3%A1gina?de=teste",
+            "/meu-horario", "/agendar.html;a", "/css//base.css", "/agenda.html;/css/base.css", "/100%25"})
+    void oEnderecoQueNaoExisteMostraAPagina404ComESemLogin(String caminho) throws Exception {
+        for (ResultActions resposta : List.of(abrirNoNavegador(caminho),
+                mvc.perform(get(URI.create(caminho)).accept(MediaType.TEXT_HTML).with(user("admin"))))) {
+            resposta.andExpect(status().isNotFound())
+                    .andExpect(content().contentType("text/html;charset=UTF-8"))
+                    .andExpect(content().string(allOf(containsString("Página não encontrada"),
+                            containsString("href=\"/\""), containsString("href=\"/agendar.html\""), not(containsString("{{")))));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/nao-existe", "/servicos/", "/SERVICOS", "/css/nao-existe.css"})
+    void umaChamadaDaApiAUmEnderecoQueNaoExisteRecebeOErroEmJson(String caminho) throws Exception {
+        for (ResultActions resposta : List.of(mvc.perform(get(caminho)), mvc.perform(get(caminho).with(user("admin"))),
+                mvc.perform(post(caminho).with(csrf())))) {
+            resposta.andExpect(status().isNotFound())
+                    .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.detail").value("Esse endereço não existe."));
+        }
+    }
+
+    /** O login continua na frente de tudo o que existe, mesmo com o método ou os parâmetros errados. */
+    @Test
+    void oErro404NaoTomaOLugarDoLogin() throws Exception {
+        for (MockHttpServletRequestBuilder pedido : List.of(delete("/clientes"), post("/agendamentos/1"),
+                get("/agendamentos/agenda"), get("/clientes/999"), get("/clientes/abc"), put("/servicos"))) {
+            mvc.perform(pedido.with(csrf())).andExpect(status().isUnauthorized());
+        }
+    }
+
     // ---------- Páginas ----------
 
     @ParameterizedTest
     @ValueSource(strings = {"/", "/index.html", "/agendar.html", "/meu-horario.html", "/entrar.html", "/css/base.css",
-            "/js/api.js", "/js/gsap/gsap.min.js", "/img/marca.svg", "/fontes/navalha.ttf"})
+            "/js/api.js", "/js/gsap/gsap.min.js", "/img/marca.svg", "/img/fotos/corte.jpg", "/fontes/navalha.ttf"})
     void oSiteAbreSemLoginEPodeFicarGuardadoNoNavegador(String caminho) throws Exception {
         abrirNoNavegador(caminho).andExpect(status().isOk()).andExpect(header().doesNotExist("Cache-Control"));
     }
@@ -208,13 +256,16 @@ class RotasTest {
             "/swagger-ui/index.html,     /entrar.html?voltar=%2Fswagger-ui%2Findex.html",
             "/v3/api-docs,               /entrar.html?voltar=%2Fv3%2Fapi-docs",
             "/clientes,                  /entrar.html?voltar=%2Fclientes",
+            "/clientes/999,              /entrar.html?voltar=%2Fclientes%2F999",
+            "/novidade,                  /entrar.html?voltar=%2Fnovidade",
             "/pagina-nova.html,          /entrar.html?voltar=%2Fpagina-nova.html"})
-    void semLoginAPaginaLevaAoLoginELembraParaOndeVoltar(String caminho, String login) throws Exception {
+    void semLoginAPaginaRestritaLevaAoLoginELembraParaOndeVoltar(String caminho, String login) throws Exception {
         abrirNoNavegador(caminho).andExpect(status().isFound()).andExpect(header().string("Location", login));
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/agenda.html", "/cadastros.html", "/swagger-ui/index.html", "/v3/api-docs"})
+    @ValueSource(strings = {"/agenda.html", "/cadastros.html", "/pagina-nova.html", "/swagger-ui/index.html",
+            "/v3/api-docs"})
     void comLoginAPaginaAbreENaoFicaGuardadaNoNavegador(String caminho) throws Exception {
         mvc.perform(get(caminho).accept(MediaType.TEXT_HTML, MediaType.ALL).with(user("admin")))
                 .andExpect(status().isOk())
@@ -239,6 +290,7 @@ class RotasTest {
                 corpo(get("/barbeiros"), ""),
                 corpo(get("/barbeiros/1/horarios-livres?data=2030-01-15&servicoId=1"), ""),
                 corpo(get("/barbeiros/1/dias-livres?de=2030-01-15&ate=2030-01-16&servicoId=1"), ""),
+                corpo(get("/barbeiros/1/dias-fechados?de=2030-01-15&ate=2030-01-16"), ""),
                 corpo(post("/meu-horario"), horario),
                 corpo(post("/meu-horario/cancelar"), horario));
 
@@ -269,7 +321,7 @@ class RotasTest {
     }
 
     private ResultActions abrirNoNavegador(String caminho) throws Exception {
-        return mvc.perform(get(caminho).accept(MediaType.TEXT_HTML, MediaType.APPLICATION_XHTML_XML, MediaType.ALL));
+        return mvc.perform(get(URI.create(caminho)).accept(MediaType.TEXT_HTML, MediaType.APPLICATION_XHTML_XML, MediaType.ALL));
     }
 
     private String corpo(MockHttpServletRequestBuilder pedido, String json) throws Exception {

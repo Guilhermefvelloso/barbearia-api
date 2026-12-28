@@ -1,11 +1,12 @@
 import { api } from './api.js';
-import { icone, mexer } from './desenhos.js';
+import { foto, icone, mexer, retratar } from './desenhos.js';
 import { detalhes, levarCodigo } from './horario.js';
 import {
-  aoVoltar, avisar, botao, carregar, conferirNome, conferirTelefone, criar, dataExiste, dataPorExtenso, duracao, hoje, hora,
+  aoVoltar, avisar, botao, carregar, conferirNome, conferirTelefone, criar, dataExiste, dataPorExtenso, duracao, emTrechos, hoje, hora,
   link, linkDaArea, listaVazia, mascararTelefone, mostrarConteudo, mostrarErros, mostrarEstado, ocupar, preco, somarDias,
 } from './interface.js';
-import { comMovimento, cortar, encaixar, trocarPainel } from './movimento.js';
+import { brilhar, comMovimento, trocarPainel } from './movimento.js';
+import { combinam, expediente, juntar, porQueSairam } from './regras.js';
 
 const ETAPAS = ['servico', 'adicionais', 'barbeiro', 'data', 'horario', 'contato', 'confirmacao'];
 const DIAS_NA_TELA = 14;
@@ -23,23 +24,19 @@ const confirmar = achar('[data-confirmar]');
 /**
  * O que já foi escolhido. Nome e telefone ficam só aqui, nunca no endereço da página.
  * Em `adicionais`, uma lista vazia é "nenhum". Sem lista, a pessoa ainda não respondeu.
+ * O `horario` guarda os serviços para os quais foi conferido. Se eles mudam, é preciso conferir de novo.
  */
 let escolha = {};
 let atual = null;
 // Liga quando a conexão cai no meio da confirmação e não dá para saber se o agendamento foi feito
 let semResposta = false;
 
-const metades = new Map();
-if (comMovimento()) {
-  pagina.querySelectorAll('.etapa > h2').forEach((titulo) => metades.set(titulo, cortar(titulo)));
-}
-
 history.scrollRestoration = 'manual';
 comecar();
 // As listas são buscadas de novo. O que a pessoa já digitou fica.
 aoVoltar(() => !['contato', 'confirmacao', 'pronto'].includes(atual) && desenhar[atual]?.());
 
-/** Quem chega pelo Início já vem com o serviço ou o barbeiro no endereço. */
+/** Quem chega pelo Início já vem com o serviço ou o barbeiro no endereço. Um link também pode trazer o dia e a hora. */
 function comecar() {
   const abrindo = achar('[data-abrindo]');
   const params = new URLSearchParams(location.search);
@@ -49,39 +46,56 @@ function comecar() {
   carregar(abrindo, {
     texto: 'Abrindo o agendamento…',
     falha: 'Não deu para abrir o agendamento.',
+    manter: true, // o aviso já vem escrito na página
     buscar: async () => {
       const [todos, barbeiros] = await Promise.all([buscar('servico', api.servicos), buscar('barbeiro', api.barbeiros)]);
       const servico = pedido('servico', todos);
-      const adicionais = servico && lerAdicionais(params.get('adicionais'), todos.filter((outro) => outro !== servico));
+      const adicionais = servico && lerAdicionais(params.get('adicionais'), servico, todos);
       const escolhidos = [servico, ...(adicionais ?? [])].filter(Boolean);
       const barbeiro = pedido('barbeiro', barbeiros.filter((um) => fazTudo(um, escolhidos)));
       const data = dataExiste(params.get('data')) && params.get('data') >= hoje() ? params.get('data') : null;
-      const livres = adicionais && barbeiro && data && params.has('hora')
-        ? await api.horariosLivres(barbeiro.id, data, escolhidos)
-        : [];
-      return { servico, adicionais, barbeiro, data, horario: livres.find(({ inicio }) => hora(inicio) === params.get('hora')) };
+      const pedida = /^\d\d:\d\d$/.test(params.get('hora')) && params.get('hora');
+      // Sem os adicionais no endereço, o horário vale para o serviço, e a etapa deles confere de novo se for preciso
+      const conferir = servico && barbeiro && data && pedida;
+      const horario = conferir ? await acharHorario(barbeiro, data, pedida, escolhidos) : null;
+      return { encontrado: { servico, adicionais, barbeiro, data, horario }, perdida: conferir && !horario && pedida };
     },
-    mostrar(encontrado) {
+    mostrar({ encontrado, perdida }) {
       abrindo.remove();
       escolha = encontrado;
+      if (perdida) avisarHorario(`O horário das ${perdida} não está mais livre. Escolha outro.`);
       const pedida = history.state?.etapa;
       irPara(podeIr(pedida) ? pedida : primeiraPendente(), 'replaceState');
     },
   });
 }
 
-/** Se algum não existe mais, a etapa pergunta de novo. */
-function lerAdicionais(texto, outros) {
+/** Se algum não existe mais, ou se dois não podem ir juntos, a etapa pergunta de novo. */
+function lerAdicionais(texto, servico, todos) {
   if (texto === null) return null;
   const ids = texto.split(',').filter(Boolean);
-  const achados = outros.filter(({ id }) => ids.includes(String(id)));
-  return achados.length === ids.length ? achados : null;
+  const achados = todos.filter((outro) => outro !== servico && ids.includes(String(outro.id)));
+  const juntos = [servico, ...achados];
+  const combinamTodos = juntos.every((um, i) => juntos.slice(i + 1).every((outro) => combinam(um, outro)));
+  return achados.length === ids.length && combinamTodos ? achados : null;
 }
+
+const chaveDe = (lista) => lista.map(({ id }) => id).sort().join();
+
+/** O horário livre que começa nessa hora e onde cabem todos os serviços, se houver. */
+async function acharHorario(barbeiro, data, pedida, lista) {
+  const livres = await api.horariosLivres(barbeiro.id, data, lista);
+  const livre = livres.find(({ inicio }) => hora(inicio) === pedida);
+  return livre ? { ...livre, para: chaveDe(lista) } : null;
+}
+
+const avisarHorario = (texto) => mostrarEstado(avisoDa('horario'), 'aviso', texto);
 
 // ---------- Etapas ----------
 
 function pronta(etapa) {
   if (etapa === 'contato') return Boolean(escolha.nome && escolha.telefone);
+  if (etapa === 'horario') return Boolean(escolha.horario) && !precisaConferir();
   return Boolean(escolha[etapa]);
 }
 
@@ -93,6 +107,8 @@ const servicos = () => [escolha.servico, ...(escolha.adicionais ?? [])];
 const nomes = () => servicos().map(({ nome }) => nome).join(' + ');
 const somar = (campo) => servicos().reduce((soma, servico) => soma + servico[campo], 0);
 const total = () => `${duracao(somar('duracaoMinutos'))}, ${preco(somar('preco'))}`;
+/** O horário foi escolhido quando os serviços eram outros. */
+const precisaConferir = () => escolha.horario.para !== chaveDe(servicos());
 
 const primeiraPendente = () => ETAPAS.find((etapa) => !pronta(etapa));
 const podeIr = (etapa) => ETAPAS.includes(etapa) && ETAPAS.indexOf(etapa) <= ETAPAS.indexOf(primeiraPendente());
@@ -102,7 +118,8 @@ const desenhar = {
   adicionais: mostrarAdicionais,
   barbeiro: () => mostrarLista('barbeiro', barbeirosDosServicos, 'os barbeiros', semBarbeiros, (barbeiro) => [
     criar('b', {}, barbeiro.nome),
-    criar('span', {}, `das ${barbeiro.inicioExpediente} às ${barbeiro.fimExpediente}`),
+    criar('i', { class: 'caixinha' }),
+    emTrechos(expediente(barbeiro)),
   ]),
   data: mostrarDias,
   horario: mostrarHorarios,
@@ -133,10 +150,7 @@ function trocarPara(anterior, etapa, sentido) {
       window.scrollTo(0, 0);
       titulo.focus({ preventScroll: true });
     }
-    if (metades.has(titulo) && comMovimento()) {
-      const grande = etapa === 'pronto';
-      encaixar(metades.get(titulo), grande ? window.innerWidth * 0.3 : 70, { duration: grande ? 1.2 : 0.7 });
-    }
+    if (comMovimento()) brilhar(titulo, { delay: 0.1, duration: etapa === 'pronto' ? 1.6 : 0.9 });
   });
 }
 
@@ -204,21 +218,22 @@ function mostrarProgresso() {
   achar('.progresso-texto').textContent = pronto ? '' : `Etapa ${ETAPAS.indexOf(atual) + 1} de ${ETAPAS.length}`;
 }
 
+const comPreco = (servico) => `${servico.nome}, ${preco(servico.preco)}`;
 const DIA_CURTO = { weekday: 'short', day: 'numeric', month: 'short' };
 const NENHUM = 'Nenhum';
 
 function mostrarFicha() {
   const { servico, adicionais, barbeiro, data, horario } = escolha;
   const linhas = [
-    ['servico', 'Serviço', servico && `${servico.nome}, ${preco(servico.preco)}`],
-    ['adicionais', 'Adicionais', adicionais && (adicionais.map(({ nome }) => nome).join(', ') || NENHUM)],
+    ['servico', 'Serviço', servico && comPreco(servico)],
+    ['adicionais', 'Adicionais', adicionais && (adicionais.length ? adicionais.map(comPreco) : NENHUM)],
     ['barbeiro', 'Barbeiro', barbeiro?.nome],
     ['data', 'Data', data && dataPorExtenso(data, DIA_CURTO)],
-    ['horario', 'Horário', horario && hora(horario.inicio)],
+    ['horario', 'Horário', horario && `${hora(horario.inicio)}${precisaConferir() ? ', a conferir' : ''}`],
   ];
   const textosDa = (rotulo, valor) => criar('span', {},
     criar('span', { class: 'rotulo' }, rotulo),
-    criar('span', { class: valor ? 'valor' : 'falta' }, valor || 'A escolher'));
+    [valor || 'A escolher'].flat().map((linha) => criar('span', { class: valor ? 'valor' : 'falta' }, linha)));
   achar('[data-ficha]').replaceChildren(...linhas.map(([etapa, rotulo, valor]) => {
     const textos = textosDa(rotulo, valor);
     const desenho = etapa === 'servico' && valor && icone(servico.desenho);
@@ -227,7 +242,7 @@ function mostrarFicha() {
         type: 'button',
         class: desenho && 'com-icone',
         'data-mexe': Boolean(desenho),
-        'aria-label': `Trocar ${rotulo.toLowerCase()}: ${valor}`,
+        'aria-label': `Trocar ${rotulo.toLowerCase()}: ${juntar([valor].flat())}`,
         onclick: () => irPara(etapa),
       }, desenho, textos))
       : criar('li', {}, textos);
@@ -240,14 +255,16 @@ const irParaCadastros = () => linkDaArea('Ir para Cadastros', '/cadastros.html')
 
 const maiorPalavra = (nome) => Math.max(...nome.split(/\s+/).map((palavra) => palavra.length));
 
-/** Num adicional, o tempo e o preço somam, e o cartão tem a caixinha de marcar. */
+/** A foto de um lado e os dados do outro. Num adicional, o tempo e o preço somam. */
 function partesDoServico({ nome, desenho, duracaoMinutos, preco: valor }, adicional = false) {
   const mais = adicional ? '+ ' : '';
   return [
-    criar('span', { class: 'com-icone', style: `--letras: ${maiorPalavra(nome)}` },
-      icone(desenho), criar('b', {}, nome), adicional && criar('i', { class: 'caixinha' })),
-    criar('span', {}, `${mais}${duracao(duracaoMinutos)}`),
-    criar('span', { class: 'escolha-preco' }, `${mais}${preco(valor)}`),
+    foto(desenho, '7rem'),
+    criar('b', { style: `--letras: ${maiorPalavra(nome)}` }, nome),
+    criar('i', { class: 'caixinha' }),
+    criar('span', { class: 'escolha-dados' },
+      criar('span', {}, `${mais}${duracao(duracaoMinutos)}`), ' ',
+      criar('span', { class: 'escolha-preco' }, `${mais}${preco(valor)}`)),
   ];
 }
 
@@ -274,7 +291,7 @@ function mostrarLista(campo, buscar, oQue, vazia, partes) {
         mostrarConteudo(alvo, vazia());
         return;
       }
-      mostrarConteudo(alvo, criar('ul', { class: 'escolhas' }, itens.map((item) => criar('li', {},
+      mostrarConteudo(alvo, criar('ul', { class: 'escolhas uma-so' }, itens.map((item) => criar('li', {},
         criar('button', {
           type: 'button',
           class: 'escolha',
@@ -299,11 +316,15 @@ function mostrarAdicionais() {
     mostrar([todos, barbeiros]) {
       // Se a pessoa já foi para outra etapa, a escolha dela pode ter mudado
       if (atual !== 'adicionais') return;
-      const outros = todos.filter(({ id }) => id !== escolha.servico.id);
+      const demais = todos.filter(({ id }) => id !== escolha.servico.id);
+      // "Corte e barba" já traz os dois: quem não pode ir junto com o serviço nem aparece
+      const outros = demais.filter((servico) => combinam(escolha.servico, servico));
       const marcado = ({ id }) => Boolean(escolha.adicionais?.some((adicional) => adicional.id === id));
+      const combina = (servico) => marcado(servico) || servicos().every((escolhido) => combinam(escolhido, servico));
       const alguemFazJunto = (servico) => barbeiros.some((barbeiro) => fazTudo(barbeiro, [...servicos(), servico]));
 
       const soma = criar('p', { role: 'status' });
+      const repetidos = criar('p', { class: 'etapa-dica' });
       const impossiveis = criar('p', { class: 'etapa-dica' }, 'Nenhum barbeiro faz os serviços apagados junto com os que você escolheu.');
       const cartoes = outros.map((servico) => criar('button', {
         type: 'button',
@@ -320,14 +341,18 @@ function mostrarAdicionais() {
         outros.forEach((servico, i) => {
           cartoes[i].setAttribute('aria-pressed', String(marcado(servico)));
           cartoes[i].disabled = !marcado(servico) && !alguemFazJunto(servico);
+          cartoes[i].parentElement.hidden = !combina(servico);
         });
-        impossiveis.hidden = !cartoes.some(({ disabled }) => disabled);
+        repetidos.textContent = porQueSairam(servicos(), demais.filter((servico) => !combina(servico)));
+        repetidos.hidden = !repetidos.textContent;
+        impossiveis.hidden = !cartoes.some((cartao) => cartao.disabled && !cartao.parentElement.hidden);
         soma.replaceChildren(
           criar('span', { class: 'so-leitor' }, 'Total: '),
           criar('span', {}, duracao(somar('duracaoMinutos'))), ' ',
           criar('span', {}, preco(somar('preco'))));
       };
 
+      const lista = criar('ul', { class: 'escolhas' }, cartoes.map((cartao) => criar('li', {}, cartao)));
       // Um que já estava marcado pode ter mudado de preço ou saído do site
       if (escolha.adicionais) marcarAdicionais(outros.filter(marcado), antes);
       atualizar();
@@ -335,28 +360,46 @@ function mostrarAdicionais() {
         criar('p', { class: 'etapa-dica' }, outros.length
           ? 'Opcional: marque outros serviços para fazer no mesmo horário.'
           : 'Não há outros serviços para incluir.'),
-        criar('ul', { class: 'escolhas' }, cartoes.map((cartao) => criar('li', {}, cartao))),
+        lista,
+        repetidos,
         impossiveis,
-        criar('div', { class: 'soma' }, soma, botao('Continuar', continuar, 'botao botao-grande')));
+        criar('div', { class: 'soma' }, soma,
+          botao('Continuar', ({ target }) => ocupar(target, 'Conferindo…', continuar), 'botao botao-grande')));
     },
   });
 }
 
-/** O barbeiro e o horário de antes só voltam se servirem para os adicionais marcados. */
+/** O barbeiro e o horário de antes voltam se servirem para os adicionais marcados. */
 function marcarAdicionais(adicionais, antes) {
-  const ids = (lista) => lista.map(({ id }) => id).join();
-  const iguais = ids(adicionais) === ids(antes.adicionais ?? []);
-  Object.assign(escolha, { adicionais, barbeiro: antes.barbeiro, horario: iguais ? antes.horario : null });
-  avisoDa('horario').replaceChildren();
+  Object.assign(escolha, { adicionais, barbeiro: antes.barbeiro, horario: antes.horario });
   conferirBarbeiro();
   history.replaceState({ etapa: atual }, '', endereco());
   mostrarProgresso();
   mostrarFicha();
 }
 
-function continuar() {
+/** Quem já tinha um horário fica com ele, se os serviços couberem. Se não couberem, a etapa do horário explica. */
+async function continuar() {
   escolha.adicionais ??= [];
+  const { horario, barbeiro, data } = escolha;
+  if (horario && precisaConferir()) {
+    const lista = servicos();
+    const pedida = hora(horario.inicio);
+    // Sem resposta, o horário continua por conferir, e a etapa dele deixa tentar de novo
+    const achado = await acharHorario(barbeiro, data, pedida, lista).catch(() => horario);
+    // Nesse meio-tempo, a pessoa pode ter marcado outro serviço ou saído daqui
+    if (atual !== 'adicionais' || escolha.horario !== horario || chaveDe(servicos()) !== chaveDe(lista)) return;
+    escolha.horario = achado;
+    if (!achado) avisarHorario(naoCabe(pedida));
+  }
   irPara(primeiraPendente());
+}
+
+function naoCabe(pedida) {
+  const { adicionais } = escolha;
+  return adicionais.length
+    ? `Com ${juntar(adicionais.map(({ nome }) => nome))}, o atendimento leva ${duracao(somar('duracaoMinutos'))} e não cabe às ${pedida}. Escolha outro horário.`
+    : `O horário das ${pedida} não está mais livre. Escolha outro.`;
 }
 
 // ---------- Data ----------
@@ -369,16 +412,22 @@ function mostrarDias() {
   carregar(alvo, {
     texto: 'Buscando os dias com vaga…',
     falha: 'Não deu para buscar os dias com vaga.',
-    buscar: () => api.diasLivres(barbeiro.id, primeiro, dias.at(-1), servicos()),
-    mostrar(livres) {
+    buscar: () => Promise.all([
+      api.diasLivres(barbeiro.id, primeiro, dias.at(-1), servicos()),
+      api.diasFechados(barbeiro.id, primeiro, dias.at(-1)),
+    ]),
+    mostrar([livres, fechados]) {
       if (!livres.length) {
-        mostrarConteudo(alvo, listaVazia('relogio', `${barbeiro.nome} não tem horário livre para ${nomes()} nos próximos ${DIAS_NA_TELA} dias.`,
+        const oQue = fechados.length === dias.length ? 'não atende' : `não tem horário livre para ${nomes()}`;
+        mostrarConteudo(alvo, listaVazia('relogio', `${barbeiro.nome} ${oQue} nos próximos ${DIAS_NA_TELA} dias.`,
           outroBarbeiro(), reverAdicionais()));
         return;
       }
+      const situacao = (dia) => (livres.includes(dia) ? 'livre' : fechados.includes(dia) ? 'fechado' : 'lotado');
       mostrarConteudo(alvo,
-        criar('p', { class: 'etapa-dica' }, 'Em dourado, os dias com horário livre.', livres.length < dias.length && ' Os riscados não têm vaga.'),
-        criar('ul', { class: 'dias' }, dias.map((dia) => criar('li', {}, botaoDoDia(dia, livres.includes(dia))))));
+        criar('p', { class: 'etapa-dica' }, 'Em dourado, os dias com horário livre.',
+          dias.some((dia) => situacao(dia) === 'lotado') && ' Os riscados não têm mais vaga.'),
+        criar('ul', { class: 'dias' }, dias.map((dia) => criar('li', {}, botaoDoDia(dia, situacao(dia))))));
     },
     acoes: refazerEscolha,
   });
@@ -389,19 +438,22 @@ function mostrarDias() {
   mostrarErros(outraData);
 }
 
-function botaoDoDia(dia, livre) {
+const SITUACOES = { livre: '', fechado: ', fechado', lotado: ', sem horário livre' };
+
+function botaoDoDia(dia, situacao) {
   const ehHoje = dia === hoje();
+  const livre = situacao === 'livre';
   return criar('button', {
     type: 'button',
-    class: 'dia',
+    class: `dia dia-${situacao}`,
     disabled: !livre,
     'aria-pressed': String(livre && dia === escolha.data),
-    'aria-label': `${ehHoje ? 'Hoje, ' : ''}${dataPorExtenso(dia)}${livre ? '' : ', sem horário livre'}`,
+    'aria-label': `${ehHoje ? 'Hoje, ' : ''}${dataPorExtenso(dia)}${SITUACOES[situacao]}`,
     onclick: () => escolher('data', dia),
   },
   criar('span', {}, ehHoje ? 'Hoje' : semPonto(dataPorExtenso(dia, { weekday: 'short' }))),
   criar('b', {}, String(Number(dia.slice(8)))),
-  criar('span', {}, semPonto(dataPorExtenso(dia, { month: 'short' }))));
+  criar('span', {}, situacao === 'fechado' ? 'Fechado' : semPonto(dataPorExtenso(dia, { month: 'short' }))));
 }
 
 const semPonto = (texto) => texto.replace('.', '');
@@ -413,11 +465,15 @@ outraData.addEventListener('submit', (evento) => {
   if (mostrarErros(outraData, { data: erro || '' })) return;
 
   ocupar(outraData.querySelector('button'), 'Buscando…', async () => {
+    const { barbeiro } = escolha;
     // Se a busca falhar, a etapa do horário explica e deixa tentar de novo
-    const livres = await api.diasLivres(escolha.barbeiro.id, data, data, servicos()).catch(() => [data]);
+    const [livres, fechados] = await Promise.all([
+      api.diasLivres(barbeiro.id, data, data, servicos()),
+      api.diasFechados(barbeiro.id, data, data),
+    ]).catch(() => [[data], []]);
     if (atual !== 'data') return;
     if (livres.length) escolher('data', data);
-    else mostrarErros(outraData, { data: 'Sem horário livre nesse dia' });
+    else mostrarErros(outraData, { data: fechados.length ? 'Fechado nesse dia' : 'Sem horário livre nesse dia' });
   });
 });
 
@@ -431,8 +487,13 @@ function mostrarHorarios() {
   carregar(alvo, {
     texto: 'Buscando os horários livres…',
     falha: 'Não deu para buscar os horários.',
-    buscar: () => api.horariosLivres(barbeiro.id, data, servicos()),
-    mostrar(livres) {
+    buscar: async () => {
+      const lista = servicos();
+      const livres = await api.horariosLivres(barbeiro.id, data, lista);
+      const fechado = !livres.length && (await api.diasFechados(barbeiro.id, data, data)).length > 0;
+      return { livres: livres.map((livre) => ({ ...livre, para: chaveDe(lista) })), fechado };
+    },
+    mostrar({ livres, fechado }) {
       if (livres.length) {
         mostrarConteudo(alvo, PERIODOS.map(([nome, de, ate]) => periodo(nome, livres.filter(({ inicio }) => {
           const horas = Number(inicio.slice(11, 13));
@@ -440,7 +501,9 @@ function mostrarHorarios() {
         }))).filter(Boolean));
         return;
       }
-      mostrarConteudo(alvo, listaVazia('relogio', `${barbeiro.nome} não tem horário livre para ${nomes()} neste dia: ${dataPorExtenso(data)}.`,
+      mostrarConteudo(alvo, listaVazia('relogio', [fechado
+        ? `Esse dia está fechado para ${barbeiro.nome}: `
+        : `${barbeiro.nome} não tem horário livre para ${nomes()} neste dia: `, emTrechos(dataPorExtenso(data)), '.'],
         botao('Escolher outro dia', () => irPara('data')), outroBarbeiro(), reverAdicionais()));
     },
     acoes: refazerEscolha,
@@ -489,9 +552,11 @@ contato.addEventListener('submit', (evento) => {
 function mostrarRevisao() {
   const { servico, adicionais, barbeiro, horario, nome, telefone } = escolha;
   avisoDa('confirmacao').replaceChildren();
+  retratar(achar('[data-retrato]'), servico.desenho);
   mostrarConteudo(conteudoDa('confirmacao'), detalhes({
     servicoNome: servico.nome,
     servicoDesenho: servico.desenho,
+    servicoPreco: servico.preco,
     adicionais,
     barbeiroNome: barbeiro.nome,
     ...horario,

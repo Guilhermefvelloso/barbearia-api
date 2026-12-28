@@ -98,7 +98,7 @@ class ProducaoTest {
             "/v3/api-docs/swagger-config"})
     void oSwaggerNaoExisteNemParaQuemEntrou(String caminho) throws Exception {
         Navegador navegador = new Navegador(porta, VISITANTE);
-        assertThat(navegador.pedir("GET", caminho, null).statusCode()).isEqualTo(401);
+        assertThat(navegador.pedir("GET", caminho, null).statusCode()).isEqualTo(404);
 
         navegador.entrar(USUARIO, SENHA);
         assertThat(navegador.pedir("GET", caminho, null).statusCode()).isEqualTo(404);

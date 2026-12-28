@@ -19,6 +19,8 @@ import br.com.barbearia.cliente.Telefone;
 import br.com.barbearia.comum.ConflitoException;
 import br.com.barbearia.comum.RecursoNaoEncontradoException;
 import br.com.barbearia.comum.RegraNegocioException;
+import br.com.barbearia.fechamento.Calendario;
+import br.com.barbearia.fechamento.DataFechadaService;
 import br.com.barbearia.servico.Servico;
 import br.com.barbearia.servico.ServicoService;
 import org.springframework.context.ApplicationEventPublisher;
@@ -41,16 +43,18 @@ public class AgendamentoService {
     private final ClienteService clienteService;
     private final BarbeiroService barbeiroService;
     private final ServicoService servicoService;
+    private final DataFechadaService dataFechadaService;
     private final Clock relogio;
     private final ApplicationEventPublisher eventos;
 
     public AgendamentoService(AgendamentoRepository repository, ClienteService clienteService,
-            BarbeiroService barbeiroService, ServicoService servicoService, Clock relogio,
-            ApplicationEventPublisher eventos) {
+            BarbeiroService barbeiroService, ServicoService servicoService, DataFechadaService dataFechadaService,
+            Clock relogio, ApplicationEventPublisher eventos) {
         this.repository = repository;
         this.clienteService = clienteService;
         this.barbeiroService = barbeiroService;
         this.servicoService = servicoService;
+        this.dataFechadaService = dataFechadaService;
         this.relogio = relogio;
         this.eventos = eventos;
     }
@@ -80,6 +84,20 @@ public class AgendamentoService {
     /** Os últimos que entraram, para qualquer dia. Traz também os cancelados, que a Agenda não anuncia. */
     public List<ItemDaAgendaResponse> listarRecentes() {
         return repository.buscarUltimos(RECENTES).stream().map(ItemDaAgendaResponse::de).toList();
+    }
+
+    /**
+     * Os que ainda vão começar num dia em que o barbeiro não atende mais, porque a data fechou ou porque ele deixou de
+     * trabalhar nesse dia da semana. Continuam valendo até a barbearia combinar outro horário ou cancelar.
+     */
+    public List<ItemDaAgendaResponse> listarEmDiasFechados() {
+        LocalDateTime agora = agora();
+        Calendario calendario = dataFechadaService.calendario(agora.toLocalDate(), null);
+        return repository.buscarAtivosDesde(agora).stream()
+                .filter(marcado -> !calendario.atende(marcado.getBarbeiro(), marcado.getInicio().toLocalDate()))
+                .limit(MAXIMO_NA_AGENDA)
+                .map(ItemDaAgendaResponse::de)
+                .toList();
     }
 
     public AgendamentoResponse buscar(Long id) {
@@ -131,6 +149,9 @@ public class AgendamentoService {
         Barbeiro barbeiro = barbeiroService.encontrar(barbeiroId);
         List<Servico> servicos = encontrarServicos(servicoId, adicionalIds);
         exigirQueAtenda(barbeiro, servicos);
+        if (!dataFechadaService.calendario(data, data).atende(barbeiro, data)) {
+            return List.of();
+        }
         return horariosLivres(barbeiro, data, Agendamento.somarMinutos(servicos), agendaDoDia(barbeiroId, data))
                 .toList();
     }
@@ -144,14 +165,24 @@ public class AgendamentoService {
 
         int minutos = Agendamento.somarMinutos(servicos);
         LocalDate depois = ate.plusDays(1);
+        Calendario calendario = dataFechadaService.calendario(de, ate);
         Map<LocalDate, List<Agendamento>> agenda = repository
                 .buscarAtivos(barbeiroId, de.atStartOfDay(), depois.atStartOfDay()).stream()
                 .collect(Collectors.groupingBy(agendamento -> agendamento.getInicio().toLocalDate()));
 
         return de.datesUntil(depois)
+                .filter(dia -> calendario.atende(barbeiro, dia))
                 .filter(dia -> horariosLivres(barbeiro, dia, minutos, agenda.getOrDefault(dia, List.of()))
                         .findAny().isPresent())
                 .toList();
+    }
+
+    /** Os dias em que o barbeiro não atende. Um dia que não está aqui nem nos livres está lotado. */
+    public List<LocalDate> listarDiasFechados(Long barbeiroId, LocalDate de, LocalDate ate) {
+        exigirPeriodoValido(de, ate);
+        Barbeiro barbeiro = barbeiroService.encontrar(barbeiroId);
+        Calendario calendario = dataFechadaService.calendario(de, ate);
+        return de.datesUntil(ate.plusDays(1)).filter(dia -> !calendario.atende(barbeiro, dia)).toList();
     }
 
     private Stream<HorarioLivreResponse> horariosLivres(Barbeiro barbeiro, LocalDate dia, int minutos,
@@ -167,7 +198,7 @@ public class AgendamentoService {
 
     private Agendamento marcar(Cliente cliente, Long barbeiroId, List<Servico> servicos, LocalDateTime inicio,
             String codigo) {
-        Barbeiro barbeiro = barbeiroService.encontrar(barbeiroId);
+        Barbeiro barbeiro = barbeiroService.encontrarParaAgendar(barbeiroId);
         exigirQueAtenda(barbeiro, servicos);
 
         Agendamento novo = new Agendamento(cliente, barbeiro, servicos, inicio, codigo);
@@ -175,6 +206,10 @@ public class AgendamentoService {
 
         if (novo.comecouAntesDe(agora())) {
             throw new RegraNegocioException("Esse horário já passou.");
+        }
+        if (!dataFechadaService.calendario(dia, dia).atende(barbeiro, dia)) {
+            throw new RegraNegocioException(
+                    "Esse dia está fechado para %s. Escolha outra data.".formatted(barbeiro.getNome()));
         }
         if (!cabeNoExpediente(barbeiro, dia, inicio, novo.getFim())) {
             throw new RegraNegocioException("O atendimento precisa caber no expediente do barbeiro, das %s às %s."
@@ -241,12 +276,22 @@ public class AgendamentoService {
         }
     }
 
-    /** O principal vem primeiro. */
+    /** O principal vem primeiro. Um agendamento antigo não passa por aqui, então continua abrindo. */
     private List<Servico> encontrarServicos(Long servicoId, Set<Long> adicionalIds) {
         if (adicionalIds.contains(servicoId)) {
             throw new RegraNegocioException("O serviço principal não pode se repetir nos adicionais.");
         }
-        return Stream.concat(Stream.of(servicoId), adicionalIds.stream()).map(servicoService::encontrar).toList();
+        List<Servico> servicos =
+                Stream.concat(Stream.of(servicoId), adicionalIds.stream()).map(servicoService::encontrar).toList();
+        for (Servico completo : servicos) {
+            for (Servico outro : servicos) {
+                if (completo.getDesenho().jaInclui(outro.getDesenho())) {
+                    throw new RegraNegocioException("%s já inclui %s. Escolha só um dos dois."
+                            .formatted(completo.getNome(), outro.getNome()));
+                }
+            }
+        }
+        return servicos;
     }
 
     /** A mensagem é a mesma para qualquer erro: não revela se o código existe nem se o telefone tem horário. */

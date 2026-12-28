@@ -1,41 +1,26 @@
 // Animações com GSAP. Sem ele, ou com "reduzir movimento" ligado, as páginas funcionam paradas.
 import { criar } from './interface.js';
 
-export const { gsap, ScrollTrigger, SplitText } = window;
-if (gsap) {
-  gsap.registerPlugin(...[ScrollTrigger, SplitText].filter(Boolean));
-}
+export const { gsap, ScrollTrigger } = window;
+if (ScrollTrigger) gsap.registerPlugin(ScrollTrigger);
 
 const reduzir = window.matchMedia('(prefers-reduced-motion: reduce)');
 export const comMovimento = () => Boolean(gsap) && !reduzir.matches;
 
-/** Parte cada palavra em duas metades. Quem usa leitor de tela continua ouvindo o texto inteiro. */
-export function cortar(titulo) {
-  const texto = titulo.textContent.trim().replace(/\s+/g, ' ');
-  const palavras = texto.split(' ').map((palavra) => criar('span', { class: 'palavra' },
-    criar('span', { class: 'metade' }, palavra),
-    criar('span', { class: 'metade' }, palavra)));
-  titulo.replaceChildren(
-    criar('span', { class: 'so-leitor' }, texto),
-    criar('span', { 'aria-hidden': 'true' }, palavras.flatMap((palavra, i) => (i ? [' ', palavra] : [palavra]))));
-  const metades = [...titulo.querySelectorAll('.metade')];
-  return { cima: metades.filter((_, i) => i % 2 === 0), baixo: metades.filter((_, i) => i % 2 === 1) };
+/** Um brilho de latão passa pelas letras, como nos botões. O texto não sai do lugar e continua legível o tempo todo. */
+export function brilhar(titulo, opcoes = {}) {
+  const letras = titulo.querySelector('.letras') ?? criar('span', { class: 'letras' }, ...titulo.childNodes);
+  titulo.append(letras);
+  return gsap.fromTo(letras, { backgroundPosition: '100% 0' }, {
+    backgroundPosition: '0% 0',
+    duration: 1,
+    ease: 'power1.inOut',
+    overwrite: true,
+    onStart: () => letras.classList.add('brilhando'),
+    onComplete: () => letras.classList.remove('brilhando'),
+    ...opcoes,
+  });
 }
-
-/** As metades chegam de lados opostos e se encaixam. */
-export function encaixar({ cima, baixo }, distancia, opcoes = {}) {
-  const chegada = { x: 0, autoAlpha: 1, duration: 1, ease: 'expo.out', stagger: 0.07, ...opcoes };
-  return gsap.timeline()
-    .fromTo(cima, { x: -distancia, autoAlpha: 0 }, chegada)
-    .fromTo(baixo, { x: distancia, autoAlpha: 0 }, chegada, 0);
-}
-
-// Quanto cada metade se afasta na rolagem, em relação ao tamanho da letra. Mais que isso, o título fica difícil de ler.
-const CORTE = 0.05;
-
-/** Deslocamento de uma metade na rolagem, igual para palavras curtas e compridas. `lado` é -1 ou 1. */
-export const afastar = (lado) => (_, metade) =>
-  (lado * CORTE * 100 * parseFloat(getComputedStyle(metade).fontSize)) / metade.offsetWidth;
 
 let troca;
 

@@ -1,5 +1,6 @@
 import { api } from './api.js';
 import { sessao } from './area.js';
+import { retratar } from './desenhos.js';
 import { aoVoltar, mostrarErros, mostrarEstado, mudarDePagina, ocupar } from './interface.js';
 
 const params = new URLSearchParams(location.search);
@@ -10,6 +11,7 @@ const aviso = formulario.querySelector('[data-aviso]');
 
 document.querySelector('.estado-aviso').hidden = params.get('sessao') !== 'acabou';
 botao.disabled = false;
+retratar(document.querySelector('[data-retrato]'), 'GENERICO');
 // No celular, o teclado cobriria a página antes de a pessoa ver onde está
 if (matchMedia('(pointer: fine)').matches) usuario.focus();
 // Quem usar o aparelho depois não encontra a senha digitada

@@ -2,6 +2,7 @@ package br.com.barbearia.barbeiro;
 
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import br.com.barbearia.comum.RecursoNaoEncontradoException;
@@ -34,14 +35,14 @@ public class BarbeiroService {
     @Transactional
     public BarbeiroResponse cadastrar(BarbeiroRequest dados) {
         Barbeiro barbeiro = new Barbeiro(dados.nome().strip(), dados.inicioExpediente(), dados.fimExpediente(),
-                servicosEscolhidos(dados));
+                dados.dias(), servicosEscolhidos(dados));
         return BarbeiroResponse.de(repository.save(barbeiro));
     }
 
     @Transactional
     public BarbeiroResponse atualizar(Long id, BarbeiroRequest dados) {
-        Barbeiro barbeiro = encontrar(id);
-        barbeiro.atualizar(dados.nome().strip(), dados.inicioExpediente(), dados.fimExpediente(),
+        Barbeiro barbeiro = encontrarParaMudar(id);
+        barbeiro.atualizar(dados.nome().strip(), dados.inicioExpediente(), dados.fimExpediente(), dados.dias(),
                 servicosEscolhidos(dados));
         return BarbeiroResponse.de(barbeiro);
     }
@@ -60,8 +61,30 @@ public class BarbeiroService {
     }
 
     public Barbeiro encontrar(Long id) {
-        return repository.findById(id)
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Barbeiro %d não encontrado.".formatted(id)));
+        return exigir(repository.findById(id), id);
+    }
+
+    /** Até a transação terminar, os dias e o expediente dele não mudam. */
+    @Transactional
+    public Barbeiro encontrarParaAgendar(Long id) {
+        return exigir(repository.buscarParaAgendar(id), id);
+    }
+
+    /** Até a transação terminar, ninguém agenda com ele. Assim, nenhum horário entra num dia que está fechando. */
+    @Transactional
+    public Barbeiro encontrarParaMudar(Long id) {
+        return exigir(repository.buscarParaMudar(id), id);
+    }
+
+    /** O mesmo, para uma data que fecha para a barbearia toda. */
+    @Transactional
+    public void travarTodos() {
+        repository.buscarTodosParaMudar();
+    }
+
+    private static Barbeiro exigir(Optional<Barbeiro> barbeiro, Long id) {
+        return barbeiro.orElseThrow(
+                () -> new RecursoNaoEncontradoException("Barbeiro %d não encontrado.".formatted(id)));
     }
 
     private Set<Servico> servicosEscolhidos(BarbeiroRequest dados) {

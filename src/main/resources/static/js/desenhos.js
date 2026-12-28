@@ -1,4 +1,4 @@
-// Os desenhos dos serviços: qual combina com cada nome, como entram na página e quando se mexem.
+// As fotos e os desenhos dos serviços: qual combina com cada nome, como entram na página e quando se mexem.
 import { criar } from './interface.js';
 
 /** Na ordem em que aparecem para escolher. */
@@ -28,11 +28,42 @@ export function sugerirDesenho(nome) {
   return REGRAS.find(([, regra]) => regra.test(texto))?.[0] ?? 'GENERICO';
 }
 
+/** CORTE_E_BARBA fica em corte-e-barba.svg e em corte-e-barba.jpg. */
+const nomeDoArquivo = (desenho) => desenho.toLowerCase().replaceAll('_', '-');
+
+/**
+ * A foto do tipo do serviço, em dois tamanhos. O navegador baixa o que serve para a `largura` que ela ocupa na tela.
+ * Se o arquivo faltar ou não abrir, entra o desenho.
+ */
+export function foto(desenho, largura) {
+  const arquivo = `/img/fotos/${nomeDoArquivo(desenho)}`;
+  const quadro = criar('span', { class: 'foto noite' });
+  quadro.append(criar('img', {
+    alt: '', // o nome do serviço está sempre ao lado
+    width: 1000,
+    height: 1250,
+    loading: 'lazy',
+    decoding: 'async',
+    onerror: () => quadro.replaceChildren(icone(desenho)),
+    sizes: largura,
+    srcset: `${arquivo}-celular.jpg 480w, ${arquivo}.jpg 1000w`,
+    src: `${arquivo}.jpg`,
+  }));
+  return quadro;
+}
+
+/** A foto ao lado de um formulário ou de um agendamento. Só no computador: no celular ela fica escondida e nem é baixada. */
+export function retratar(lugar, desenho) {
+  const nova = foto(desenho, 'min(26vw, 24rem)');
+  nova.classList.add('entra');
+  lugar.replaceChildren(nova);
+}
+
 const arquivos = new Map();
 
 function buscarArquivo(desenho) {
   if (!arquivos.has(desenho)) {
-    const arquivo = `/img/servicos/${desenho.toLowerCase().replaceAll('_', '-')}.svg`;
+    const arquivo = `/img/servicos/${nomeDoArquivo(desenho)}.svg`;
     const pedido = fetch(arquivo).then(async (resposta) => {
       if (!resposta.ok) throw new Error(`${arquivo}: ${resposta.status}`);
       return new DOMParser().parseFromString(await resposta.text(), 'image/svg+xml').documentElement;

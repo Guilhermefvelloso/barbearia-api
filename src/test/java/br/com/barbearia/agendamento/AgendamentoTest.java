@@ -6,10 +6,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
 import br.com.barbearia.barbeiro.Barbeiro;
+import br.com.barbearia.barbeiro.DiaDaSemana;
 import br.com.barbearia.cliente.Cliente;
 import br.com.barbearia.comum.ConflitoException;
 import br.com.barbearia.servico.Desenho;
@@ -94,7 +96,8 @@ class AgendamentoTest {
 
     private Agendamento agendar(String hora, Servico... servicos) {
         return new Agendamento(new Cliente("João", "21999991234"),
-                new Barbeiro("Carlos", LocalTime.of(9, 0), LocalTime.of(18, 0), Set.of(servicos)), List.of(servicos),
-                LocalDateTime.parse(DIA + hora), "ABCDE-FGHJK");
+                new Barbeiro("Carlos", LocalTime.of(9, 0), LocalTime.of(18, 0), EnumSet.allOf(DiaDaSemana.class),
+                        Set.of(servicos)),
+                List.of(servicos), LocalDateTime.parse(DIA + hora), "ABCDE-FGHJK");
     }
 }

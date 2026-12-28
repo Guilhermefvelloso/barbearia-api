@@ -1,5 +1,6 @@
 package br.com.barbearia.comum;
 
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -9,6 +10,7 @@ import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -16,15 +18,26 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 /** Transforma as exceções em respostas JSON padronizadas (RFC 9457). */
 @RestControllerAdvice
 public class TratadorDeErros extends ResponseEntityExceptionHandler {
+
+    private static final MediaType PAGINA = new MediaType(MediaType.TEXT_HTML, StandardCharsets.UTF_8);
+
+    private final Paginas paginas;
+
+    public TratadorDeErros(Paginas paginas) {
+        this.paginas = paginas;
+    }
 
     @ExceptionHandler(RecursoNaoEncontradoException.class)
     ProblemDetail naoEncontrado(RecursoNaoEncontradoException ex) {
@@ -86,6 +99,29 @@ public class TratadorDeErros extends ResponseEntityExceptionHandler {
     ProblemDetail recusadoPeloBanco(DataAccessException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                 "Os dados conflitam com um registro existente.");
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleNoResourceFoundException(NoResourceFoundException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        return esperaUmaPagina(request) ? paginaNaoEncontrada() : handleExceptionInternal(ex,
+                ProblemDetail.forStatusAndDetail(status, "Esse endereço não existe."), headers, status, request);
+    }
+
+    /** Um endereço que só recebe dados não tem página para mostrar. */
+    @Override
+    protected ResponseEntity<Object> handleHttpRequestMethodNotSupported(HttpRequestMethodNotSupportedException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        return esperaUmaPagina(request) ? paginaNaoEncontrada()
+                : super.handleHttpRequestMethodNotSupported(ex, headers, status, request);
+    }
+
+    private static boolean esperaUmaPagina(WebRequest request) {
+        return Navegacao.esperaUmaPagina(((ServletWebRequest) request).getRequest());
+    }
+
+    private ResponseEntity<Object> paginaNaoEncontrada() {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).contentType(PAGINA).body(paginas.naoEncontrada());
     }
 
     @Override

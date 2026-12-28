@@ -1,13 +1,19 @@
 package br.com.barbearia.barbeiro;
 
+import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Set;
 
 import br.com.barbearia.comum.RegraNegocioException;
 import br.com.barbearia.servico.Servico;
+import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
+import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -15,6 +21,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.BatchSize;
 
 @Entity
 @Table(name = "barbeiros")
@@ -42,28 +49,45 @@ public class Barbeiro {
             inverseJoinColumns = @JoinColumn(name = "servico_id"))
     private Set<Servico> servicos = new HashSet<>();
 
+    /** Os dias da semana em que trabalha. Em grupos, para a lista de barbeiros não consultar os de cada um. */
+    @ElementCollection
+    @CollectionTable(name = "barbeiros_dias", joinColumns = @JoinColumn(name = "barbeiro_id"))
+    @Column(name = "dia", nullable = false, length = 7)
+    @Enumerated(EnumType.STRING)
+    @BatchSize(size = 50)
+    private Set<DiaDaSemana> dias = new HashSet<>();
+
     protected Barbeiro() {
         // Exigido pelo JPA
     }
 
-    public Barbeiro(String nome, LocalTime inicioExpediente, LocalTime fimExpediente, Set<Servico> servicos) {
-        atualizar(nome, inicioExpediente, fimExpediente, servicos);
+    public Barbeiro(String nome, LocalTime inicioExpediente, LocalTime fimExpediente, Set<DiaDaSemana> dias,
+            Set<Servico> servicos) {
+        atualizar(nome, inicioExpediente, fimExpediente, dias, servicos);
     }
 
     /** Um serviço desativado continua ligado ao barbeiro, para voltar junto se for reativado. */
-    public void atualizar(String nome, LocalTime inicioExpediente, LocalTime fimExpediente, Set<Servico> servicos) {
+    public void atualizar(String nome, LocalTime inicioExpediente, LocalTime fimExpediente, Set<DiaDaSemana> dias,
+            Set<Servico> servicos) {
         if (!fimExpediente.isAfter(inicioExpediente)) {
             throw new RegraNegocioException("O fim do expediente precisa ser depois do início.");
         }
         this.nome = nome;
         this.inicioExpediente = inicioExpediente;
         this.fimExpediente = fimExpediente;
+        this.dias.retainAll(dias);
+        this.dias.addAll(dias);
         this.servicos.removeIf(servico -> servico.isAtivo() && !servicos.contains(servico));
         this.servicos.addAll(servicos);
     }
 
     public boolean faz(Servico servico) {
         return servicos.contains(servico);
+    }
+
+    /** Só olha a semana. Os feriados e as folgas ficam no Calendario. */
+    public boolean trabalhaEm(LocalDate data) {
+        return dias.contains(DiaDaSemana.de(data));
     }
 
     public void desativar() {
@@ -96,5 +120,10 @@ public class Barbeiro {
 
     public Set<Servico> getServicos() {
         return servicos;
+    }
+
+    /** De segunda a domingo. */
+    public Set<DiaDaSemana> getDias() {
+        return dias.isEmpty() ? Set.of() : EnumSet.copyOf(dias);
     }
 }

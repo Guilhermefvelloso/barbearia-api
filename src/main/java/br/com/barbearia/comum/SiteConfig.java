@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.core.io.Resource;
 import org.springframework.util.DigestUtils;
+import org.springframework.web.servlet.resource.TransformedResource;
 
 /**
  * O navegador guarda os arquivos do site e pergunta se eles mudaram. Quem responde é o conteúdo (ETag), porque dentro
@@ -25,12 +26,16 @@ class SiteConfig {
     /** O Spring Boot só aceita um ajuste destes. O dele, que é o que o Primary substitui, serve a bibliotecas de fora. */
     @Bean
     @Primary
-    ResourceHandlerRegistrationCustomizer versaoPeloConteudo() {
-        return arquivos -> arquivos.setUseLastModified(false).setEtagGenerator(this::versaoDe);
+    ResourceHandlerRegistrationCustomizer versaoPeloConteudo(Paginas paginas) {
+        return arquivos -> arquivos.setUseLastModified(false).setEtagGenerator(this::versaoDe)
+                .resourceChain(false).addTransformer(paginas);
     }
 
     /** Com a data na chave, um arquivo alterado enquanto a API roda no computador também ganha outra versão. */
     private String versaoDe(Resource arquivo) {
+        if (arquivo instanceof TransformedResource pagina) {
+            return resumir(pagina); // Já vem pronta na memória, com o nome da barbearia
+        }
         try {
             return versoes.computeIfAbsent(arquivo.getURL() + " " + arquivo.lastModified(), chave -> resumir(arquivo));
         } catch (IOException ex) {

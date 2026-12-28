@@ -20,20 +20,22 @@
 ## ✨ Funcionalidades
 
 - **Site:** agendamento em etapas, agenda e cadastros, no computador e no celular.
+- **Tema claro e escuro:** um botão de sol e lua em todas as páginas. O escuro é o padrão, e a escolha fica salva no navegador.
 - **Área da barbearia:** a agenda, os cadastros e a documentação só abrem com usuário e senha.
 - **Clientes:** cadastro com telefone único, guardado só com números.
-- **Barbeiros:** cadastro com horário de início e fim do expediente e os serviços que cada um faz.
-- **Serviços:** catálogo com duração em minutos, preço e um desenho para cada serviço.
-- **Edição sem surpresa:** mudar expediente, preço, duração ou serviços não altera o que já está agendado.
+- **Barbeiros:** cadastro com os dias da semana em que cada um trabalha, o expediente e os serviços que faz.
+- **Datas fechadas:** feriado ou folga, para a barbearia toda ou para um barbeiro. Nada é cancelado: quem já estava marcado aparece em um aviso.
+- **Serviços:** catálogo com duração em minutos, preço e uma foto para cada tipo de serviço.
+- **Edição sem surpresa:** mudar dias, expediente, preço, duração ou serviços não altera o que já está agendado.
 - **Desativar e reativar:** barbeiros e serviços saem do site sem perder o registro e podem voltar depois.
 - **Agendamentos:** marcação sem horários sobrepostos e só com quem faz o serviço, com cancelamento.
-- **Serviços adicionais:** o cliente junta vários serviços no mesmo horário e vê o preço e o tempo totais. Só aparecem os barbeiros que fazem todos.
+- **Serviços adicionais:** o cliente junta vários serviços no mesmo horário e vê o preço e o tempo totais. Só aparecem os barbeiros que fazem todos, e "Corte e barba" não vai junto com Corte nem com Barba.
 - **Meu horário:** com o código recebido ao agendar e o telefone, o cliente vê e cancela o próprio agendamento.
 - **Agenda:** todos os barbeiros juntos, por dia e em ordem de horário, com o total e o valor previsto. Se os dias escolhidos estiverem vazios, mostra quantos vêm nos próximos 30 dias e leva ao primeiro.
 - **Novidades na tela:** com a Agenda aberta, um agendamento novo aparece em até 10 segundos, com destaque, contador e som opcional.
 - **Aviso no celular:** WhatsApp ou Telegram ao agendar e ao cancelar, sem nome nem telefone do cliente.
 - **Cliente que volta:** quem já tem cadastro agenda de novo usando o mesmo telefone.
-- **Horários livres:** opções de 15 em 15 minutos, dentro do expediente do barbeiro. Os dias com vaga ficam em destaque e os lotados, desativados.
+- **Horários livres:** opções de 15 em 15 minutos, dentro do expediente do barbeiro. Os dias com vaga ficam em destaque, e os lotados e os fechados têm aparências diferentes.
 - **Dados da barbearia:** nome, WhatsApp, endereço e Instagram em um só lugar. O site mostra só o que estiver preenchido.
 - **Erros claros:** a resposta mostra qual campo está errado e por quê.
 - **Várias instâncias:** o login e os limites de tentativas ficam no banco, então duas ou mais cópias da API trabalham juntas.
@@ -72,11 +74,38 @@ flowchart LR
 | `/meu-horario.html` | Livre | Mostra e cancela o agendamento de quem informa o código e o telefone |
 | `/entrar.html` | Livre | Pede o usuário e a senha. O link **Área da barbearia** fica no rodapé |
 | `/agenda.html` | Com login | Abre nos próximos 7 dias, separados por dia. Também mostra hoje, amanhã ou uma data, filtra por barbeiro e cancela |
-| `/cadastros.html` | Com login | Adiciona, edita, desativa e reativa barbeiros e serviços |
+| `/cadastros.html` | Com login | Adiciona, edita, desativa e reativa barbeiros e serviços, e marca as datas fechadas |
+| Endereço que não existe | Livre | Mostra a página 404, com links para o Início e para agendar |
 
 Feito com HTML, CSS e JavaScript puros, com animações em GSAP. Tudo fica em `src/main/resources/static` e nada é carregado de outros sites.
 
 Quem abre uma página protegida sem entrar vai para o login e, depois dele, volta para a página que pediu.
+
+## 📷 Fotos dos serviços
+
+As fotos ficam em `src/main/resources/static/img/fotos`. Cada tipo de serviço tem a sua, em dois tamanhos: um para o computador e outro para o celular. A autoria e a licença de cada uma estão em [CREDITOS.md](CREDITOS.md).
+
+Elas aparecem na página inicial e em cada opção do Agendar. No computador, também ao lado da confirmação, do Meu horário e do login.
+
+| Tipo no cadastro | Computador | Celular |
+|---|---|---|
+| Corte | `corte.jpg` | `corte-celular.jpg` |
+| Barba | `barba.jpg` | `barba-celular.jpg` |
+| Corte e barba | `corte-e-barba.jpg` | `corte-e-barba-celular.jpg` |
+| Sobrancelha | `sobrancelha.jpg` | `sobrancelha-celular.jpg` |
+| Nevou | `nevou.jpg` | `nevou-celular.jpg` |
+| Luzes | `luzes.jpg` | `luzes-celular.jpg` |
+| Outro serviço | `generico.jpg` | `generico-celular.jpg` |
+
+Para trocar uma foto:
+
+1. Escolha uma foto sua ou uma com licença livre. Se aparecer um cliente, peça a autorização dele.
+2. Corte na vertical, na proporção 4:5, com o assunto no centro e um pouco acima do meio. O nome e o preço ficam por cima da parte de baixo.
+3. Salve em JPG nos dois tamanhos: 1000 × 1250 para o computador e 480 × 600 para o celular, com até uns 200 KB.
+4. Substitua os dois arquivos, com os mesmos nomes, e reinicie a API.
+5. Atualize a linha da foto no `CREDITOS.md`.
+
+Se um arquivo faltar ou não abrir, o site mostra o desenho do serviço no lugar.
 
 ## 🔗 Endpoints
 
@@ -87,6 +116,7 @@ Quem abre uma página protegida sem entrar vai para o login e, depois dele, volt
 | `GET` | `/barbeiros` · `/servicos` | Lista os ativos |
 | `GET` | `/barbeiros/{id}/horarios-livres?data=2027-01-15&servicoId=1` | Mostra os horários livres, de 15 em 15 minutos |
 | `GET` | `/barbeiros/{id}/dias-livres?de=2027-01-15&ate=2027-01-28&servicoId=1` | Lista os dias que ainda têm horário livre, em até 31 dias |
+| `GET` | `/barbeiros/{id}/dias-fechados?de=2027-01-15&ate=2027-01-28` | Lista os dias em que o barbeiro não atende, sem o motivo |
 | `POST` | `/agendamentos/por-telefone` | Marca um horário com nome e telefone, sem precisar do ID do cliente |
 | `POST` | `/meu-horario` · `/meu-horario/cancelar` | Mostra ou cancela o agendamento do código e do telefone enviados |
 | `GET` | `/barbearia` | Mostra os dados da barbearia que estão preenchidos |
@@ -105,11 +135,15 @@ Quem abre uma página protegida sem entrar vai para o login e, depois dele, volt
 | `DELETE` | `/clientes/{id}` | Exclui |
 | `DELETE` | `/barbeiros/{id}` · `/servicos/{id}` | Desativa, mantendo o registro |
 | `PATCH` | `/barbeiros/{id}/reativar` · `/servicos/{id}/reativar` | Reativa |
+| `GET` | `/datas-fechadas` | Lista as datas fechadas de hoje em diante |
+| `POST` | `/datas-fechadas` | Fecha uma data. Sem `barbeiroId`, vale para a barbearia toda |
+| `DELETE` | `/datas-fechadas/{id}` | Reabre a data |
 | `POST` | `/agendamentos` | Marca um horário |
 | `GET` | `/agendamentos?barbeiroId=1&data=2027-01-15` | Mostra a agenda do dia de um barbeiro |
 | `GET` | `/agendamentos/agenda?de=2027-01-15&ate=2027-01-21` | Mostra a agenda de todos, com total e valor previsto. Aceita `barbeiroId`, até 31 dias e até 2.500 agendamentos |
 | `GET` | `/agendamentos/proximos` | Conta os que ainda vão começar nos próximos 30 dias e mostra o primeiro. Aceita `barbeiroId` |
 | `GET` | `/agendamentos/recentes` | Lista os 50 últimos que entraram, do mais novo para o mais antigo |
+| `GET` | `/agendamentos/em-dias-fechados` | Lista os que estão marcados em um dia que fechou depois |
 | `GET` | `/agendamentos/{id}` | Busca um |
 | `PATCH` | `/agendamentos/{id}/cancelar` | Cancela, mantendo o registro |
 
@@ -120,6 +154,8 @@ Fora do site e do Swagger, todo `POST`, `PUT`, `PATCH` e `DELETE` precisa repeti
 Os serviços adicionais são opcionais. Para marcar, envie `"adicionalIds": [2, 3]` junto com o `servicoId`. Para consultar horários e dias livres, acrescente `&adicionalIds=2,3`.
 
 Ao marcar, a resposta traz o `codigo` do cliente, usado em `/meu-horario`.
+
+Marcar em um dia fechado, ou juntar "Corte e barba" com Corte ou Barba, é recusado com status 422 e uma mensagem que diz o motivo.
 
 ## 🚀 Como rodar
 
@@ -137,7 +173,7 @@ docker compose up -d
 
 No Windows, use `.\mvnw spring-boot:run`.
 
-Depois, abra o site em **http://localhost:8080**. Na primeira vez, clique em **Área da barbearia**, no rodapé, e entre. Em **Cadastros**, adicione primeiro os serviços e depois os barbeiros, marcando o que cada um faz.
+Depois, abra o site em **http://localhost:8080**. Na primeira vez, clique em **Área da barbearia**, no rodapé, e entre. Em **Cadastros**, adicione primeiro os serviços e depois os barbeiros, marcando o que cada um faz e os dias em que trabalha.
 
 A documentação da API fica em **http://localhost:8080/swagger-ui.html** e também pede o login.
 
@@ -255,7 +291,7 @@ Bom saber:
 ./mvnw test
 ```
 
-Cada rota é testada com e sem login. Os testes de integração criam um PostgreSQL descartável no Docker, e um deles liga duas instâncias da API no mesmo banco. Com o Docker fechado, eles são ignorados. Nenhum teste envia mensagens de verdade.
+Cada rota é testada com e sem login. Os testes de integração criam um PostgreSQL descartável no Docker, e um deles liga duas instâncias da API no mesmo banco. Com o Docker fechado, eles são ignorados. As regras que rodam no navegador são testadas com o Node 22 ou mais novo, se ele estiver instalado. Nenhum teste envia mensagens de verdade.
 
 ## 🗺️ Próximos passos
 
@@ -269,4 +305,5 @@ Cada rota é testada com e sem login. Os testes de integração criam um Postgre
 - [x] Consulta e cancelamento pelo próprio cliente
 - [x] Login da área da barbearia
 - [x] Preparação para a Vercel, com o banco no Neon
+- [x] Dias de trabalho, datas fechadas, fotos dos serviços e tema claro
 - [ ] Publicação

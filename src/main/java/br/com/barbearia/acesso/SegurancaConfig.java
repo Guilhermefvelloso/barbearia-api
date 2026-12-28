@@ -5,9 +5,9 @@ import static org.springframework.http.HttpMethod.HEAD;
 import static org.springframework.http.HttpMethod.POST;
 
 import java.util.List;
-import java.util.Set;
 import java.util.stream.Stream;
 
+import br.com.barbearia.comum.Navegacao;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -18,21 +18,22 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
+import org.springframework.security.web.firewall.HttpStatusRequestRejectedHandler;
+import org.springframework.security.web.firewall.RequestRejectedHandler;
 import org.springframework.security.web.header.writers.CacheControlHeadersWriter;
 import org.springframework.security.web.header.writers.DelegatingRequestMatcherHeaderWriter;
 import org.springframework.security.web.savedrequest.NullRequestCache;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.AndRequestMatcher;
-import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
 import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.servlet.HandlerExceptionResolver;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 /** Tudo exige login, menos o que está nas listas daqui. Um endpoint novo nasce protegido. */
@@ -48,17 +49,15 @@ class SegurancaConfig {
 
     /** Só o que essas páginas usam. Antes de pôr um endpoint aqui, confira se ele não mostra dados de clientes. */
     private static final RequestMatcher API_DO_SITE = new OrRequestMatcher(
-            rotas(GET, "/barbearia", "/sessao", "/barbeiros/{id}/horarios-livres", "/barbeiros/{id}/dias-livres"),
+            rotas(GET, "/barbearia", "/sessao", "/barbeiros/{id}/horarios-livres", "/barbeiros/{id}/dias-livres",
+                    "/barbeiros/{id}/dias-fechados"),
             rotas(POST, "/agendamentos/por-telefone", "/meu-horario", "/meu-horario/cancelar"),
             // Com ?ativo=, estas listas também mostram os desativados, que são só da barbearia
             new AndRequestMatcher(rotas(GET, "/servicos", "/barbeiros"),
                     pedido -> !pedido.getParameterMap().containsKey("ativo")));
 
-    /** Quem digitou o endereço ou clicou num link, e não uma chamada do JavaScript. */
-    private static final RequestMatcher NAVEGACAO = new AndRequestMatcher(rotas(GET, "/**"), paginaHtml());
-
     @Bean
-    SecurityFilterChain seguranca(HttpSecurity http, SessaoDoAdministrador sessao,
+    SecurityFilterChain seguranca(HttpSecurity http, SessaoDoAdministrador sessao, Enderecos enderecos,
             @Qualifier("handlerExceptionResolver") HandlerExceptionResolver erros) throws Exception {
         return http
                 .securityContext(quem -> quem.securityContextRepository(sessao))
@@ -79,7 +78,7 @@ class SegurancaConfig {
                         .logoutUrl("/sair")
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
                 .exceptionHandling(recusa -> recusa
-                        .authenticationEntryPoint(pedirLogin(erros))
+                        .authenticationEntryPoint(pedirLogin(enderecos, erros))
                         .accessDeniedHandler((pedido, resposta, erro) ->
                                 erros.resolveException(pedido, resposta, null, erro)))
                 // A página pedida vai no endereço do login. Guardada aqui, ela criaria uma sessão para cada visitante.
@@ -94,16 +93,37 @@ class SegurancaConfig {
                 .build();
     }
 
+    /**
+     * O Spring Security recusa um endereço malformado, como /agendar.html;a, antes de procurar a rota. Para quem está no
+     * navegador, é só mais um que não existe.
+     */
+    @Bean
+    RequestRejectedHandler enderecoMalformado(@Qualifier("handlerExceptionResolver") HandlerExceptionResolver erros) {
+        RequestRejectedHandler recusar = new HttpStatusRequestRejectedHandler();
+        return (pedido, resposta, recusa) -> {
+            if (Navegacao.esperaUmaPagina(pedido)) {
+                erros.resolveException(pedido, resposta, null, naoExiste(pedido));
+            } else {
+                recusar.handle(pedido, resposta, recusa);
+            }
+        };
+    }
+
     /** O id da sessão já é um texto simples. Em Base64, um cookie inventado viraria bytes que o banco não aceita. */
     @Bean
     DefaultCookieSerializerCustomizer cookieDaSessao() {
         return cookie -> cookie.setUseBase64Encoding(false);
     }
 
-    /** Uma página leva ao login e volta para ela depois. Uma chamada da API recebe o erro 401 em JSON. */
-    private static AuthenticationEntryPoint pedirLogin(HandlerExceptionResolver erros) {
+    /**
+     * Uma página leva ao login e volta para ela depois. Uma chamada da API recebe o erro 401 em JSON. Só o endereço que
+     * não existe responde 404.
+     */
+    private static AuthenticationEntryPoint pedirLogin(Enderecos enderecos, HandlerExceptionResolver erros) {
         return (pedido, resposta, erro) -> {
-            if (NAVEGACAO.matches(pedido)) {
+            if (!enderecos.existe(pedido)) {
+                erros.resolveException(pedido, resposta, null, naoExiste(pedido));
+            } else if (Navegacao.esperaUmaPagina(pedido)) {
                 resposta.setStatus(HttpStatus.FOUND.value());
                 resposta.setHeader(HttpHeaders.LOCATION, UriComponentsBuilder.fromPath(PAGINA_DE_LOGIN)
                         .queryParam("voltar", "{pagina}").encode().buildAndExpand(paginaPedida(pedido)).toUriString());
@@ -111,6 +131,11 @@ class SegurancaConfig {
                 erros.resolveException(pedido, resposta, null, erro);
             }
         };
+    }
+
+    private static NoResourceFoundException naoExiste(HttpServletRequest pedido) {
+        return new NoResourceFoundException(
+                HttpMethod.valueOf(pedido.getMethod()), pedido.getRequestURI(), pedido.getRequestURI());
     }
 
     private static String paginaPedida(HttpServletRequest pedido) {
@@ -123,11 +148,5 @@ class SegurancaConfig {
         List<HttpMethod> metodos = metodo == GET ? List.of(GET, HEAD) : List.of(metodo);
         return new OrRequestMatcher(Stream.of(caminhos).flatMap(caminho -> metodos.stream()
                 .<RequestMatcher>map(cada -> PathPatternRequestMatcher.withDefaults().matcher(cada, caminho))).toList());
-    }
-
-    private static RequestMatcher paginaHtml() {
-        MediaTypeRequestMatcher html = new MediaTypeRequestMatcher(MediaType.TEXT_HTML);
-        html.setIgnoredMediaTypes(Set.of(MediaType.ALL));
-        return html;
     }
 }

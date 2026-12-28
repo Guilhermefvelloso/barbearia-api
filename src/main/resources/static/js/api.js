@@ -18,6 +18,7 @@ async function pedir(metodo, caminho, dados) {
   // O login vai como formulário. O resto vai em JSON.
   const json = dados && !(dados instanceof URLSearchParams);
   let resposta;
+  let texto;
   try {
     resposta = await fetch(caminho, {
       method: metodo,
@@ -28,11 +29,12 @@ async function pedir(metodo, caminho, dados) {
       body: json ? JSON.stringify(dados) : dados,
       signal: AbortSignal.timeout(15000),
     });
+    texto = await resposta.text(); // a conexão também pode cair no meio da resposta
   } catch {
     throw new ErroDaApi('O servidor não respondeu. Confira a conexão e tente de novo.', 0);
   }
 
-  const corpo = await resposta.json().catch(() => null);
+  const corpo = lerJson(texto);
   if (resposta.ok) {
     return corpo;
   }
@@ -41,6 +43,11 @@ async function pedir(metodo, caminho, dados) {
     return mudarDePagina(`/entrar.html?${new URLSearchParams({ voltar: location.pathname + location.search, sessao: 'acabou' })}`);
   }
   throw new ErroDaApi(explicar(resposta.status, corpo), resposta.status, corpo?.campos);
+}
+
+/** Nem toda resposta traz JSON: algumas são vazias, e um erro no caminho pode trazer uma página. */
+function lerJson(texto) {
+  try { return JSON.parse(texto); } catch { return null; }
 }
 
 /** As regras da barbearia já vêm explicadas em português. O resto é erro técnico. */
@@ -84,6 +91,12 @@ export const api = {
     pedir('GET', `/barbeiros/${barbeiroId}/horarios-livres?${new URLSearchParams({ data, ...idsDos(servicos) })}`),
   diasLivres: (barbeiroId, de, ate, servicos) =>
     pedir('GET', `/barbeiros/${barbeiroId}/dias-livres?${new URLSearchParams({ de, ate, ...idsDos(servicos) })}`),
+  diasFechados: (barbeiroId, de, ate) =>
+    pedir('GET', `/barbeiros/${barbeiroId}/dias-fechados?${new URLSearchParams({ de, ate })}`),
+
+  datasFechadas: () => pedir('GET', '/datas-fechadas'),
+  fecharData: (dados) => pedir('POST', '/datas-fechadas', dados),
+  reabrirData: (id) => pedir('DELETE', `/datas-fechadas/${id}`),
 
   agendar: ({ servicos, ...dados }) => pedir('POST', '/agendamentos/por-telefone', { ...dados, ...idsDos(servicos) }),
   meuHorario: (dados) => pedir('POST', '/meu-horario', dados),
@@ -92,5 +105,6 @@ export const api = {
     pedir('GET', `/agendamentos/agenda?${new URLSearchParams({ de, ate, ...(barbeiroId && { barbeiroId }) })}`),
   proximos: (barbeiroId) => pedir('GET', `/agendamentos/proximos${barbeiroId ? `?barbeiroId=${barbeiroId}` : ''}`),
   recentes: () => pedir('GET', '/agendamentos/recentes'),
+  emDiasFechados: () => pedir('GET', '/agendamentos/em-dias-fechados'),
   cancelar: (id) => pedir('PATCH', `/agendamentos/${id}/cancelar`),
 };

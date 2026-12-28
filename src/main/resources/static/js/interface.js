@@ -1,4 +1,5 @@
 // Peças usadas em todas as páginas: elementos, textos, mensagens e o pente de horários.
+import { intervaloDoPente } from './regras.js';
 
 /** Cria um elemento. Textos entram como texto, nunca como HTML, porque nomes vêm de quem preenche. */
 export function criar(tag, atributos = {}, ...filhos) {
@@ -48,6 +49,10 @@ export function dataExiste(texto) {
 
 export const dataPorExtenso = (data, opcoes = { weekday: 'long', day: 'numeric', month: 'long' }) =>
   new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', ...opcoes }).format(emUtc(data));
+
+/** "segunda-feira, 28 de dezembro, das 10:00 às 10:30": a linha só quebra depois de uma vírgula. */
+export const emTrechos = (texto) => criar('span', {}, texto.split(/(?<=,)( )/).map((trecho) =>
+  (trecho === ' ' ? trecho : criar('span', { class: 'trecho' }, trecho))));
 
 /** (21) 99999-1234 */
 export const telefone = (digitos) => digitos.replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3');
@@ -278,6 +283,7 @@ export function pente({ inicio, fim, ativo, descricao }) {
   const primeiro = Math.floor(inicio / 60) * 60;
   const ultimo = Math.ceil(fim / 60) * 60;
   const total = (ultimo - primeiro) / 15;
+  const intervalo = intervaloDoPente((ultimo - primeiro) / 60);
 
   const dentes = [];
   const horas = [];
@@ -286,9 +292,9 @@ export function pente({ inicio, fim, ativo, descricao }) {
     const cheia = minuto % 60 === 0;
     dentes.push(criar('i', { class: `${cheia ? 'cheia' : ''} ${ativo(minuto) ? 'ativo' : ''}`.trim(), 'data-minuto': minuto }));
     if (cheia) {
-      // Em telas pequenas, só hora sim, hora não. A primeira e a última ficam sempre.
-      const alternada = total > 24 && minuto !== ultimo && ((minuto - primeiro) % 120 !== 0 || ultimo - minuto === 60);
-      horas.push(criar('span', { class: alternada && 'alternada', style: `left: ${(i / total) * 100}%` }, `${minuto / 60}h`));
+      // Em telas estreitas, só as que caem no intervalo
+      const extra = ((minuto - primeiro) / 60) % intervalo !== 0;
+      horas.push(criar('span', { class: extra && 'extra', style: `left: ${(i / total) * 100}%` }, `${minuto / 60}h`));
     }
   }
   return criar('div', { class: 'pente', role: 'img', 'aria-label': descricao },

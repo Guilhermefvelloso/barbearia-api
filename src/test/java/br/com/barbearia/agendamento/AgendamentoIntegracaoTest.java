@@ -62,21 +62,24 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 /**
  * Sobe a API com um PostgreSQL descartável. É ignorado se o Docker estiver fechado.
  * O relógio está parado em 14/01/2027, às 10:05 em São Paulo. Carlos faz tudo; Pedro só não faz sobrancelha.
+ * Os dois trabalham todos os dias. Os dias fechados estão em FechamentoIntegracaoTest.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(ComoAdministrador.class)
 @Testcontainers(disabledWithoutDocker = true)
 @Sql(statements = """
-        TRUNCATE agendamentos_adicionais, agendamentos, barbeiros_servicos, clientes, barbeiros, servicos
-        RESTART IDENTITY;
+        TRUNCATE agendamentos_adicionais, agendamentos, datas_fechadas, barbeiros_dias, barbeiros_servicos, clientes,
+        barbeiros, servicos RESTART IDENTITY;
         INSERT INTO clientes (nome, telefone) VALUES ('João', '21999991234');
         INSERT INTO barbeiros (nome, inicio_expediente, fim_expediente)
         VALUES ('Carlos', '09:00', '18:00'), ('Pedro', '09:00', '11:00');
         INSERT INTO servicos (nome, duracao_minutos, preco)
         VALUES ('Corte', 30, 45.00), ('Sobrancelha', 10, 15.00), ('Corte e barba', 60, 80.00);
         INSERT INTO barbeiros_servicos (barbeiro_id, servico_id)
-        VALUES (1, 1), (1, 2), (1, 3), (2, 1), (2, 3);""")
+        VALUES (1, 1), (1, 2), (1, 3), (2, 1), (2, 3);
+        INSERT INTO barbeiros_dias (barbeiro_id, dia) SELECT id, unnest(ARRAY ['SEGUNDA', 'TERCA', 'QUARTA', 'QUINTA',
+        'SEXTA', 'SABADO', 'DOMINGO']) FROM barbeiros;""")
 class AgendamentoIntegracaoTest {
 
     private static final long CARLOS = 1;
@@ -146,7 +149,8 @@ class AgendamentoIntegracaoTest {
 
         // Agora ele sai ao meio-dia e não faz mais corte
         mvc.perform(put("/barbeiros/1").contentType(MediaType.APPLICATION_JSON).content("""
-                {"nome": "Carlos", "inicioExpediente": "09:00", "fimExpediente": "12:00", "servicoIds": [2]}"""))
+                {"nome": "Carlos", "inicioExpediente": "09:00", "fimExpediente": "12:00", "dias": ["SEXTA"],
+                 "servicoIds": [2]}"""))
                 .andExpect(status().isOk());
 
         agendaDoCarlos()

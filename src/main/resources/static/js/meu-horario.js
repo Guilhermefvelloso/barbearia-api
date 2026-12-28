@@ -1,4 +1,5 @@
 import { api } from './api.js';
+import { retratar } from './desenhos.js';
 import { detalhes, nomesDosServicos, pegarCodigo } from './horario.js';
 import {
   aoVoltar, avisar, botao, conferirTelefone, confirmar, criar, dataPorExtenso, hora, link,
@@ -13,6 +14,7 @@ const conteudo = achado.querySelector('[data-conteudo]');
 const formulario = busca.querySelector('form');
 const aviso = formulario.querySelector('[data-aviso]');
 
+retratar(achar('[data-retrato]'), 'GENERICO');
 mascararTelefone(formulario.elements.telefone);
 formulario.elements.codigo.value = pegarCodigo();
 // Quem usar o aparelho depois não encontra o horário aberto
@@ -32,8 +34,9 @@ formulario.addEventListener('submit', (evento) => {
 
   ocupar(formulario.querySelector('[type="submit"]'), 'Buscando…', async () => {
     try {
-      mostrarHorario(await api.meuHorario(dados), dados);
-      trocar(busca, achado, 1);
+      const horario = await api.meuHorario(dados);
+      mostrarHorario(horario, dados);
+      trocar(busca, achado, 1, horario.servicoDesenho);
     } catch (erro) {
       if (!mostrarErros(formulario, erro.campos)) mostrarEstado(aviso, 'erro', erro.message);
     }
@@ -43,11 +46,12 @@ formulario.addEventListener('submit', (evento) => {
 function voltarParaBusca() {
   formulario.reset();
   aviso.replaceChildren();
-  trocar(achado, busca, -1);
+  trocar(achado, busca, -1, 'GENERICO');
 }
 
-function trocar(sai, entra, sentido) {
+function trocar(sai, entra, sentido, desenho) {
   trocarPainel(sai, entra, sentido, () => {
+    retratar(achar('[data-retrato]'), desenho);
     if (sai === achado) conteudo.replaceChildren();
     window.scrollTo(0, 0);
     entra.querySelector('h1').focus({ preventScroll: true });

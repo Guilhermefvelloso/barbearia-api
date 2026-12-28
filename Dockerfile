@@ -16,7 +16,9 @@ WORKDIR /api
 COPY --from=compilacao /api ./
 ENV SPRING_PROFILES_ACTIVE=producao
 # Liga a API uma vez, sem banco, e guarda as classes já lidas (AppCDS). Com isso, cada instância começa mais rápido.
-RUN java -XX:ArchiveClassesAtExit=api.jsa -XX:+UseSerialGC -Dspring.context.exit=onRefresh -jar api.jar \
+# O Java só aceita essas classes se a data dos .jar for a mesma. Como a Vercel muda as datas, elas são zeradas antes.
+RUN touch -d @0 api.jar lib/*.jar \
+    && java -XX:ArchiveClassesAtExit=api.jsa -XX:+UseSerialGC -Dspring.context.exit=onRefresh -jar api.jar \
     --PGHOST=localhost --PGDATABASE=nenhum --PGUSER=ninguem --PGPASSWORD=nenhuma \
     --spring.flyway.enabled=false --spring.jpa.hibernate.ddl-auto=none \
     --spring.jpa.properties.hibernate.boot.allow_jdbc_metadata_access=false \

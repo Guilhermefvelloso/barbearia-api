@@ -1,7 +1,8 @@
 import { api } from './api.js';
-import { icone } from './desenhos.js';
-import { aoVoltar, carregar, criar, duracao, emMinutos, linkDaArea, listaVazia, mostrarConteudo, pente, preco } from './interface.js';
-import { afastar, comMovimento, cortar, encaixar, gsap, ScrollTrigger, SplitText } from './movimento.js';
+import { foto } from './desenhos.js';
+import { aoVoltar, carregar, criar, duracao, emMinutos, emTrechos, linkDaArea, listaVazia, mostrarConteudo, pente, preco } from './interface.js';
+import { brilhar, comMovimento, gsap, ScrollTrigger } from './movimento.js';
+import { expediente, linhaInteira, paredeDeFotos } from './regras.js';
 
 const raiz = document.documentElement;
 const achar = (seletor) => document.querySelector(seletor);
@@ -16,9 +17,7 @@ const mostrados = new Map();
 prepararTopo();
 prepararFilme();
 prepararAbertura();
-animar(() => surgirEmDentes(achar('#titulo-servicos')));
 mostrarServicos();
-animar(() => surgirEmDentes(achar('#titulo-barbeiros')));
 mostrarBarbeiros();
 prepararFecho();
 
@@ -38,9 +37,14 @@ async function conferir(buscar, mostrar) {
   if (agora && JSON.stringify(agora) !== mostrados.get(mostrar)) mostrar();
 }
 
+/** Em cima do filme, o topo é sempre escuro. Depois dele, segue o tema da página. */
 function prepararTopo() {
   const topo = achar('.topo');
-  const pintar = () => topo.classList.toggle('solido', window.scrollY > 40);
+  const abertura = achar('.abertura');
+  const pintar = () => {
+    topo.classList.toggle('solido', window.scrollY > 40);
+    topo.classList.toggle('noite', window.scrollY < abertura.offsetHeight - topo.offsetHeight);
+  };
   window.addEventListener('scroll', pintar, { passive: true });
   pintar();
 }
@@ -91,56 +95,31 @@ function prepararFilme() {
 
 // ---------- Abertura ----------
 
+/** O texto já está pronto por trás da cortina. Quando ela se abre, só o filme se acomoda e um brilho passa pelo título. */
 function prepararAbertura() {
-  raiz.classList.remove('preparando');
   if (!gsap) raiz.classList.remove('com-cortina');
   animar(() => {
     const titulo = achar('#titulo');
-    const original = titulo.textContent;
-    const metades = cortar(titulo);
-
-    const entrada = gsap.timeline();
     if (raiz.classList.contains('com-cortina')) {
       const [cima, baixo] = document.querySelectorAll('.cortina i');
-      entrada
+      gsap.timeline()
         .to('.cortina b', { scaleX: 1, duration: 0.45, ease: 'expo.inOut' })
         .to(cima, { yPercent: -101, duration: 0.85, ease: 'expo.inOut' })
         .to(baixo, { yPercent: 101, duration: 0.85, ease: 'expo.inOut' }, '<')
         .to('.cortina b', { autoAlpha: 0, duration: 0.35 }, '<0.3')
-        .add(() => raiz.classList.remove('com-cortina'))
-        .addLabel('aberta', '-=0.55');
+        .fromTo('.abertura-filme', { scale: 1.16 }, { scale: 1, duration: 2.2, ease: 'power3.out' }, '<')
+        .add(brilhar(titulo, { duration: 1.5 }), '<0.1')
+        .add(() => raiz.classList.remove('com-cortina'), 1.35);
     } else {
-      entrada.addLabel('aberta', 0);
+      brilhar(titulo, { duration: 1.5 });
     }
-    entrada
-      .fromTo('.abertura-filme', { scale: 1.16 }, { scale: 1, duration: 2.2, ease: 'power3.out' }, 'aberta')
-      .add(encaixar(metades, window.innerWidth * 0.32, { duration: 1.25, stagger: 0.09 }), 'aberta')
-      .fromTo('.abertura-acao', { y: 26, autoAlpha: 0 }, { y: 0, autoAlpha: 1, duration: 0.8, ease: 'power3.out' }, 'aberta+=0.55');
 
-    // Ao rolar, o vídeo desce mais devagar que a página e o título se parte de leve. Perto do topo, ele fica inteiro.
-    gsap.timeline({ defaults: { ease: 'none', duration: 1 }, scrollTrigger: { trigger: '.abertura', start: 'top top', end: 'bottom top', scrub: true } })
+    // Ao rolar, o vídeo desce mais devagar que a página
+    gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: '.abertura', start: 'top top', end: 'bottom top', scrub: true } })
       .to('.abertura-filme', { yPercent: 16 }, 0)
-      .to('.abertura-texto', { yPercent: -14 }, 0)
-      .to(metades.cima, { xPercent: afastar(-1), duration: 0.4 }, 0.08)
-      .to(metades.baixo, { xPercent: afastar(1), duration: 0.4 }, 0.08);
+      .to('.abertura-texto', { yPercent: -14 }, 0);
 
-    return () => {
-      titulo.textContent = original;
-      raiz.classList.remove('com-cortina');
-    };
-  });
-}
-
-/** As letras entram alternadas, uma de cima e outra de baixo, como os dentes de dois pentes. */
-function surgirEmDentes(titulo) {
-  const letras = SplitText.create(titulo, { type: 'chars', mask: 'chars' });
-  gsap.from(letras.chars, {
-    yPercent: (i) => (i % 2 ? 110 : -110),
-    duration: 0.9,
-    ease: 'expo.out',
-    stagger: 0.04,
-    scrollTrigger: { trigger: titulo, start: 'top 86%', once: true },
-    onComplete: () => letras.revert(),
+    return () => raiz.classList.remove('com-cortina');
   });
 }
 
@@ -165,25 +144,47 @@ function mostrarServicos() {
     buscar: api.servicos,
     mostrar(servicos) {
       mostrados.set(mostrarServicos, JSON.stringify(servicos));
+      achar('[data-convite]').hidden = !servicos.length;
       if (!servicos.length) {
         mostrarVazia(alvo, listaVazia('tesoura', 'Nenhum serviço cadastrado ainda.', linkDaArea('Cadastrar serviço', '/cadastros.html')));
         return;
       }
-      mostrarConteudo(alvo, criar('ul', { class: 'placas' }, servicos.map((servico) => criar('li', {}, placa(servico)))));
+      mostrarConteudo(alvo, parede(servicos));
       animarPlacas(alvo.querySelectorAll('.placa'));
     },
   });
 }
 
-function placa(servico) {
+/** A parede de fotos. Cada tela usa o número de colunas que cabe nela, e o título ocupa o começo da primeira. */
+function parede(servicos) {
+  const quantos = servicos.length;
+  const media = Math.min(3, Math.max(2, quantos));
+  const larga = quantos > 5 ? 4 : media;
+  const [em2, emMedia, emLarga] = [2, media, larga].map((colunas) => paredeDeFotos(quantos, colunas));
+  achar('.servicos').style = `--media: ${media}; --larga: ${larga}`;
+  // O role volta a dizer aos leitores de tela que é uma lista, porque na parede o ul não tem caixa própria
+  return criar('ul', { class: 'parede', role: 'list' }, servicos.map((servico, i) => {
+    const inteira = linhaInteira(i, quantos);
+    // Quanto da tela a foto ocupa. Lado a lado, pede um pouco menos, porque o arquivo menor já basta no celular.
+    const largura = `(max-width: 44rem) ${inteira ? 92 : 40}vw, (max-width: 60rem) 45vw, (max-width: 80rem) calc(100vw / ${media}), calc(100vw / ${larga})`;
+    return criar('li', {
+      class: inteira && 'linha-inteira',
+      style: `--em-2: ${em2[i]}; --em-media: ${emMedia[i]}; --em-larga: ${emLarga[i]}`,
+    }, placa(servico, largura));
+  }));
+}
+
+function placa(servico, largura) {
   // A letra cresce até a maior palavra ocupar a largura da placa
   const letras = Math.max(...servico.nome.split(/\s+/).map((palavra) => palavra.length));
-  return criar('a', { class: 'placa', 'data-mexe': true, href: `/agendar.html?servico=${servico.id}` },
-    criar('span', { class: 'placa-dados' },
-      criar('span', {}, duracao(servico.duracaoMinutos)),
-      criar('span', {}, preco(servico.preco))),
-    criar('div', { class: 'placa-nome', style: `--letras: ${letras}` }, criar('h3', { class: 'corte' }, servico.nome), icone(servico.desenho)),
-    criar('span', { class: 'placa-agendar' }, 'Agendar'));
+  return criar('a', { class: 'placa noite', 'data-mexe': true, href: `/agendar.html?servico=${servico.id}` },
+    foto(servico.desenho, largura),
+    criar('div', { class: 'placa-texto' },
+      criar('h3', { class: 'letreiro', style: `--letras: ${letras}` }, servico.nome),
+      criar('p', { class: 'placa-dados' },
+        criar('span', { class: 'placa-preco' }, preco(servico.preco)), ' ',
+        criar('span', {}, duracao(servico.duracaoMinutos)), ' ',
+        criar('span', { class: 'placa-agendar' }, 'Agendar'))));
 }
 
 function animarPlacas(placas) {
@@ -202,16 +203,11 @@ function animarPlacas(placas) {
   });
 }
 
-/** O mouse inclina a placa, move o brilho e corta o nome do serviço. */
+/** O mouse inclina a placa e move o brilho. */
 function reagirAoMouse(elemento) {
-  const nome = elemento.querySelector('.corte');
-  const original = nome.textContent;
-  const { cima, baixo } = cortar(nome);
   const suave = { duration: 0.5, ease: 'power3.out' };
   const inclinarX = gsap.quickTo(elemento, 'rotationX', suave);
   const inclinarY = gsap.quickTo(elemento, 'rotationY', suave);
-  const moverCima = gsap.quickTo(cima, 'x', suave);
-  const moverBaixo = gsap.quickTo(baixo, 'x', suave);
 
   const mover = (evento) => {
     const area = elemento.getBoundingClientRect();
@@ -219,22 +215,19 @@ function reagirAoMouse(elemento) {
     const y = (evento.clientY - area.top) / area.height;
     elemento.style.setProperty('--luz-x', `${x * 100}%`);
     elemento.style.setProperty('--luz-y', `${y * 100}%`);
-    inclinarX((0.5 - y) * 7);
-    inclinarY((x - 0.5) * 9);
-    moverCima((x - 0.5) * 26);
-    moverBaixo((0.5 - x) * 26);
+    inclinarX((0.5 - y) * 4);
+    inclinarY((x - 0.5) * 5);
   };
   const soltar = () => {
     elemento.style.removeProperty('--luz-x');
     elemento.style.removeProperty('--luz-y');
-    [inclinarX, inclinarY, moverCima, moverBaixo].forEach((voltar) => voltar(0));
+    [inclinarX, inclinarY].forEach((voltar) => voltar(0));
   };
   elemento.addEventListener('pointermove', mover);
   elemento.addEventListener('pointerleave', soltar);
   return () => {
     elemento.removeEventListener('pointermove', mover);
     elemento.removeEventListener('pointerleave', soltar);
-    nome.textContent = original;
   };
 }
 
@@ -264,12 +257,12 @@ function mostrarBarbeiros() {
 }
 
 function linhaDoBarbeiro(barbeiro, inicio, fim) {
-  const expediente = `das ${barbeiro.inicioExpediente} às ${barbeiro.fimExpediente}`;
+  const quando = expediente(barbeiro);
   const entra = emMinutos(barbeiro.inicioExpediente);
   const sai = emMinutos(barbeiro.fimExpediente);
   return criar('li', { class: 'barbeiro' },
-    criar('div', {}, criar('h3', {}, barbeiro.nome), criar('p', {}, expediente)),
-    pente({ inicio, fim, ativo: (minuto) => minuto >= entra && minuto <= sai, descricao: `Expediente ${expediente}` }),
+    criar('div', {}, criar('h3', {}, barbeiro.nome), criar('p', {}, emTrechos(quando))),
+    pente({ inicio, fim, ativo: (minuto) => minuto >= entra && minuto <= sai, descricao: `Expediente: ${quando}` }),
     criar('a', { class: 'botao botao-contorno', href: `/agendar.html?barbeiro=${barbeiro.id}`, 'aria-label': `Agendar com ${barbeiro.nome}` }, 'Agendar'));
 }
 
@@ -316,16 +309,9 @@ function pentearComOMouse(area) {
 
 function prepararFecho() {
   animar(() => {
-    const titulo = achar('#titulo-fecho');
-    const original = titulo.textContent;
-    const { cima, baixo } = cortar(titulo);
     gsap.fromTo('.fecho-imagem', { yPercent: -9 }, { yPercent: 9, ease: 'none', scrollTrigger: { trigger: '.fecho', start: 'top bottom', end: 'bottom top', scrub: true } });
-    // Chega partido de leve e se fecha no meio da tela. O clamp garante que se feche mesmo em telas muito altas.
-    gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: titulo, start: 'top bottom', end: 'clamp(center 56%)', scrub: true } })
-      .fromTo(cima, { xPercent: afastar(-1) }, { xPercent: 0 }, 0)
-      .fromTo(baixo, { xPercent: afastar(1) }, { xPercent: 0 }, 0);
-    return () => {
-      titulo.textContent = original;
-    };
+    // O brilho acompanha a rolagem: quem anda com a página passa a navalha pelas letras
+    const titulo = achar('#titulo-fecho');
+    brilhar(titulo, { ease: 'none', scrollTrigger: { trigger: titulo, start: 'top 80%', end: 'clamp(bottom 25%)', scrub: true } });
   });
 }

@@ -2,7 +2,7 @@ import { api } from './api.js';
 import { icone } from './desenhos.js';
 import { nomesDosServicos } from './horario.js';
 import {
-  aoVoltar, atualizarPente, avisar, botao, carregar, confirmar, criar, dataExiste, dataPorExtenso, emMinutos, hoje, hora,
+  aoVoltar, atualizarPente, avisar, botao, carregar, confirmar, criar, dataExiste, dataPorExtenso, emMinutos, emTrechos, hoje, hora,
   link, listaVazia, mostrarConteudo, pente, preco, retirar, somarDias, telefone,
 } from './interface.js';
 import { atualizarLinhas, comMovimento, fechar, substituir } from './movimento.js';
@@ -250,7 +250,7 @@ function secaoDoDia([dia, agendados]) {
   const nome = nomeDoDia(dia);
   const [primeiro, ultimo] = dias();
   return criar('section', { class: 'dia', 'data-id': dia, 'data-versao': nome },
-    criar('h2', { class: 'dia-atual' }, nome),
+    criar('h2', { class: 'dia-atual' }, emTrechos(nome)),
     // Num dia só, o pente mostra os horários ocupados. Com vários dias, ele empurraria a lista para baixo.
     primeiro === ultimo && penteDoDia(agendados),
     criar('ul', { class: 'agendados' }, agendados.map(linha)));

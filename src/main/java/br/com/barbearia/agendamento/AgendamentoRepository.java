@@ -38,6 +38,18 @@ public interface AgendamentoRepository extends JpaRepository<Agendamento, Long> 
             """)
     List<Agendamento> buscarAgenda(Long barbeiroId, LocalDateTime de, LocalDateTime ate);
 
+    /** Agendamentos ativos de todos os barbeiros, sem data final. */
+    @Query("""
+            SELECT a FROM Agendamento a
+            JOIN FETCH a.cliente
+            JOIN FETCH a.barbeiro b
+            JOIN FETCH a.servico
+            WHERE a.status = AGENDADO
+              AND a.inicio >= :de
+            ORDER BY a.inicio, b.nome, a.id
+            """)
+    List<Agendamento> buscarAtivosDesde(LocalDateTime de);
+
     @Query("""
             SELECT a FROM Agendamento a
             JOIN FETCH a.cliente

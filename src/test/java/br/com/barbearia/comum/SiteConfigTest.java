@@ -3,14 +3,20 @@ package br.com.barbearia.comum;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.time.Instant;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 
+import br.com.barbearia.dados.DadosDaBarbearia;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.WebApplicationContextRunner;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcAutoConfiguration;
@@ -25,34 +31,77 @@ class SiteConfigTest {
     @TempDir
     private Path site;
 
+    private String nome = "Barbearia Quinze";
+
     @Test
     void oNavegadorSoBaixaDeNovoOArquivoQueMudou() throws Exception {
-        publicar("cor: preta", DATA_NO_JAR);
-        String versao = pedir("").getHeader("ETag");
+        publicar("site.css", "cor: preta", DATA_NO_JAR);
+        String versao = pedir("/site.css", "").getHeader("ETag");
         assertThat(versao).isNotBlank();
 
-        publicar("cor: preta", Instant.now());
-        assertThat(pedir(versao).getStatus()).isEqualTo(304);
+        publicar("site.css", "cor: preta", Instant.now());
+        assertThat(pedir("/site.css", versao).getStatus()).isEqualTo(304);
 
-        publicar("cor: clara", DATA_NO_JAR);
-        MockHttpServletResponse nova = pedir(versao);
+        publicar("site.css", "cor: clara", DATA_NO_JAR);
+        MockHttpServletResponse nova = pedir("/site.css", versao);
         assertThat(nova.getStatus()).isEqualTo(200);
         assertThat(nova.getContentAsString()).isEqualTo("cor: clara");
     }
 
-    private void publicar(String conteudo, Instant data) throws Exception {
-        Path arquivo = Files.writeString(site.resolve("site.css"), conteudo);
-        Files.setLastModifiedTime(arquivo, FileTime.from(data));
+    /** O nome também conta: ao trocá-lo na configuração, a página guardada no navegador deixa de valer. */
+    @Test
+    void aPaginaJaSaiComONomeDaBarbearia() throws Exception {
+        publicar("pagina.html", "<title>Início | {{barbearia}}</title><b>{{barbearia}}</b>", DATA_NO_JAR);
+
+        MockHttpServletResponse pagina = pedir("/pagina.html", "");
+        assertThat(pagina.getContentAsString(StandardCharsets.UTF_8))
+                .isEqualTo("<title>Início | Barbearia Quinze</title><b>Barbearia Quinze</b>");
+        assertThat(pagina.getContentType()).startsWith("text/html");
+        assertThat(pagina.getContentLength()).isEqualTo(pagina.getContentAsByteArray().length);
+        assertThat(pedir("/pagina.html", pagina.getHeader("ETag")).getStatus()).isEqualTo(304);
+
+        nome = "Barbearia do Zé";
+        MockHttpServletResponse outra = pedir("/pagina.html", pagina.getHeader("ETag"));
+        assertThat(outra.getStatus()).isEqualTo(200);
+        assertThat(outra.getContentAsString(StandardCharsets.UTF_8)).contains("<b>Barbearia do Zé</b>");
     }
 
-    private MockHttpServletResponse pedir(String versaoGuardada) {
+    @ParameterizedTest
+    @CsvSource(value = {"nulo | Barbearia", "Corte & Cia <b> | Corte &amp; Cia &lt;b&gt;", "D'Ávila \"15\" | D&#39;Ávila &quot;15&quot;"},
+            delimiter = '|', nullValues = "nulo")
+    void oNomeEntraNaPaginaComoTexto(String configurado, String naPagina) throws Exception {
+        nome = configurado;
+        publicar("pagina.html", "<title>{{barbearia}}</title>", DATA_NO_JAR);
+
+        assertThat(pedir("/pagina.html", "").getContentAsString(StandardCharsets.UTF_8))
+                .isEqualTo("<title>" + naPagina + "</title>");
+    }
+
+    /** Sem isto, a aba abriria com outro nome e trocaria depois. */
+    @Test
+    void todasAsPaginasTrazemONomeNoTituloENoTopo() throws Exception {
+        try (Stream<Path> arquivos = Files.walk(Path.of("src/main/resources"))) {
+            List<Path> paginas = arquivos.filter(arquivo -> arquivo.toString().endsWith(".html")).toList();
+
+            assertThat(paginas).hasSize(7).allSatisfy(pagina -> assertThat(Files.readString(pagina))
+                    .containsPattern("<title>[^<]*\\{\\{barbearia}}[^<]*</title>")
+                    .containsPattern("class=\"marca\"[^>]*>.*<span>\\{\\{barbearia}}</span>"));
+        }
+    }
+
+    private void publicar(String arquivo, String conteudo, Instant data) throws Exception {
+        Files.setLastModifiedTime(Files.writeString(site.resolve(arquivo), conteudo), FileTime.from(data));
+    }
+
+    private MockHttpServletResponse pedir(String caminho, String versaoGuardada) {
         AtomicReference<MockHttpServletResponse> resposta = new AtomicReference<>();
         new WebApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(WebMvcAutoConfiguration.class))
                 .withUserConfiguration(SiteConfig.class)
+                .withBean(Paginas.class, () -> new Paginas(new DadosDaBarbearia(nome, null, null, null)))
                 .withPropertyValues("spring.web.resources.static-locations=" + site.toUri())
                 .run(api -> resposta.set(MockMvcBuilders.webAppContextSetup(api).build()
-                        .perform(get("/site.css").header("If-None-Match", versaoGuardada)).andReturn().getResponse()));
+                        .perform(get(caminho).header("If-None-Match", versaoGuardada)).andReturn().getResponse()));
         return resposta.get();
     }
 }

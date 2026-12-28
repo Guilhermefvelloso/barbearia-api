@@ -57,6 +57,12 @@ public class AgendamentoController {
         return service.listarRecentes();
     }
 
+    /** Os que ainda vão começar num dia que fechou depois de marcados. Nenhum é cancelado sozinho. */
+    @GetMapping("/em-dias-fechados")
+    public List<ItemDaAgendaResponse> listarEmDiasFechados() {
+        return service.listarEmDiasFechados();
+    }
+
     @GetMapping("/{id}")
     public AgendamentoResponse buscar(@PathVariable Long id) {
         return service.buscar(id);

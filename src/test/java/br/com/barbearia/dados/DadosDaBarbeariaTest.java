@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 
 import br.com.barbearia.ComoAdministrador;
+import br.com.barbearia.comum.Paginas;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -27,7 +28,7 @@ import org.springframework.test.web.servlet.MockMvc;
                 "barbearia.dados.whatsapp=+55 (21) 99999-1234",
                 "barbearia.dados.endereco=",
                 "barbearia.dados.instagram=@barbeariadoze"})
-@Import({DadosConfig.class, ComoAdministrador.class})
+@Import({DadosConfig.class, Paginas.class, ComoAdministrador.class})
 @ExtendWith(OutputCaptureExtension.class)
 class DadosDaBarbeariaTest {
 

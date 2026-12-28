@@ -1,13 +1,11 @@
 /* Cortina: a tela é cortada ao meio e se abre */
 .cortina { display: none; position: fixed; inset: 0; z-index: 40; pointer-events: none; }
+/* Se o script falhar, ela sai sozinha */
 .com-cortina .cortina { display: block; animation: sumir 0s linear 4s forwards; }
 .cortina i { position: absolute; inset: 0 0 auto; height: 50.2%; background: var(--fundo); }
 .cortina i + i { inset: auto 0 0; }
-.cortina b { position: absolute; inset: calc(50% - 1px) 0 auto; height: 2px; background: linear-gradient(90deg, transparent, var(--latao) 20%, var(--latao-claro) 50%, var(--latao) 80%, transparent); transform: scaleX(0); }
+.cortina b { position: absolute; inset: calc(50% - 1px) 0 auto; height: 2px; background: linear-gradient(90deg, transparent, var(--latao) 20%, var(--dourado) 50%, var(--latao) 80%, transparent); transform: scaleX(0); }
 
-/* Se o script falhar, o texto aparece mesmo assim */
-.preparando .abertura-texto { visibility: hidden; animation: surgir 0s linear 4s forwards; }
-@keyframes surgir { to { visibility: visible; } }
 @keyframes sumir { to { visibility: hidden; } }
 
 .abertura {
@@ -34,20 +32,20 @@
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(to top, var(--fundo) 0, rgb(18 10 9 / .84) 26%, rgb(18 10 9 / .5) 56%, rgb(18 10 9 / .22) 74%, rgb(18 10 9 / .74) 100%),
-    linear-gradient(to right, rgb(18 10 9 / .3), transparent 55%, rgb(18 10 9 / .3));
+    linear-gradient(to top, var(--fundo) 0, rgb(var(--noite) / .84) 26%, rgb(var(--noite) / .5) 56%, rgb(var(--noite) / .22) 74%, rgb(var(--noite) / .74) 100%),
+    linear-gradient(to right, rgb(var(--noite) / .3), transparent 55%, rgb(var(--noite) / .3));
 }
 
 .abertura-texto {
+  --acima: calc(var(--topo) + min(3rem, 4svh));
   display: grid;
   grid-template-columns: auto 18rem;
   align-items: end;
   justify-content: space-between;
   gap: 1.8rem clamp(2rem, 5vw, 5rem);
-  padding: calc(var(--topo) + min(3rem, 4svh)) var(--margem) clamp(1.4rem, 7svh, 4.75rem);
+  padding: var(--acima) var(--margem) clamp(1.4rem, 7svh, 4.75rem);
 }
 .abertura h1 { max-width: 4.36em; font-size: min(calc((95vw - 2 * var(--margem) - 18rem) / 4.3), 27svh); }
-.abertura .metade { will-change: transform; }
 .abertura-acao { display: grid; justify-items: start; gap: 1.3rem; padding-bottom: .4rem; font-size: 1.25rem; line-height: 1.45; text-wrap: balance; }
 
 .ja-agendou { margin: -.35rem 0; padding: .65rem 0; color: var(--camisa); font-size: 1.0625rem; text-decoration-color: var(--latao); }
@@ -59,7 +57,7 @@
   height: 2.75rem;
   border: 0;
   border-radius: 50%;
-  background: rgb(18 10 9 / .62);
+  background: rgb(var(--noite) / .62);
   cursor: pointer;
 }
 .filme-controle::before {
@@ -79,53 +77,81 @@
 /* Seções */
 .secao { padding: clamp(3rem, 6vw, 5.5rem) var(--margem) 0; }
 
-.servicos { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.6fr); gap: 1.2rem clamp(2rem, 4vw, 4rem); align-items: start; padding-top: clamp(2.2rem, 4.5vw, 4rem); }
-.servicos .titulo { position: sticky; top: calc(var(--topo) + 1rem); }
-
 /* Seção sem cadastros: título de um lado, aviso do outro, nas mesmas colunas */
 .secao:has(.estado-vazio) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: .4rem clamp(2rem, 4vw, 4rem); align-items: center; }
 .secao:has(.estado-vazio) .barbeiros-topo { margin: 0; }
 /* O desenho espera parado até a pessoa chegar nele */
 .estado-vazio.esperando :is(img, .entra) { animation-play-state: paused; }
 
-.placas { display: flex; flex-wrap: wrap; gap: 1rem; }
-.placas li { flex: 1 1 22rem; container-type: inline-size; perspective: 1100px; }
+/* A parede de fotos. As fotos de cada coluna têm alturas diferentes, o título abre a primeira e todas terminam juntas.
+   O lugar de cada uma vem da função paredeDeFotos, em regras.js, em linhas de 1rem. */
+.servicos { --vao: .7rem; --colunas: var(--larga); }
+.servicos:has(.parede) { display: grid; grid-template-columns: repeat(var(--colunas), minmax(0, 1fr)); grid-auto-rows: 1rem; column-gap: var(--vao); }
+.servicos:has(.parede) :is([data-servicos], .parede) { display: contents; }
+.servicos:has(.parede) .servicos-topo { grid-area: 1 / 1 / 14 / 2; }
+.parede li { grid-area: var(--em-larga); margin-bottom: var(--vao); container-type: size; perspective: 1100px; }
+.servicos-topo { display: flex; flex-direction: column; justify-content: space-between; padding-bottom: 1.4rem; container-type: inline-size; }
+/* A palavra ocupa a coluna sem passar dela, e o alto das letras fica na linha do alto das fotos */
+.servicos-topo .titulo { margin-top: -.17em; font-size: min(clamp(4.2rem, 11vw, 9rem), 40cqi); }
+.servicos-topo p { color: var(--camisa-suave); font-size: 1.125rem; }
+
 .placa {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 1.2rem;
+  display: grid;
+  align-items: end;
   height: 100%;
-  min-height: 20rem;
-  padding: 1.3rem 1.4rem 1.4rem;
-  background: var(--laca);
-  box-shadow: inset 0 2px 0 var(--risco);
-  color: var(--camisa);
+  overflow: hidden;
   text-decoration: none;
 }
+.placa > * { grid-area: 1 / 1; }
+.placa .foto { height: 100%; }
+.placa .icone { width: min(45%, 9rem); translate: 0 -2rem; }
+/* A luz que acompanha o mouse */
 .placa::before {
   content: "";
   position: absolute;
   inset: 0;
-  background: radial-gradient(22rem circle at var(--luz-x, 50%) var(--luz-y, 50%), rgb(242 221 164 / .22), transparent 70%);
+  z-index: 1;
+  background: radial-gradient(22rem circle at var(--luz-x, 50%) var(--luz-y, 50%), color-mix(in srgb, var(--dourado) 20%, transparent), transparent 70%);
   opacity: 0;
   transition: opacity .35s;
 }
-.placa > * { position: relative; }
-.placa-dados { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
-.placa-dados span:last-child { color: var(--latao-claro); font: 400 2.6rem/1 var(--letreiro); }
-.placa-nome { display: flex; align-items: end; justify-content: space-between; gap: 1rem; margin-top: auto; }
-.placa .corte { min-width: 0; font-size: clamp(2rem, calc((100cqi - 10.3rem) / (var(--letras) * .39)), 7.4rem); line-height: 1; overflow-wrap: anywhere; }
-.placa .icone { width: 6.5rem; }
-.placa .palavra { white-space: normal; }
-.placa-agendar { color: var(--latao-claro); text-decoration: underline; text-decoration-color: var(--risco); text-underline-offset: .35em; }
+/* A sombra acompanha o tamanho do texto. Atrás dele, ela é forte o bastante até para uma foto branca, e acaba logo acima. */
+.placa-texto {
+  --folga: 3.2rem;
+  position: relative;
+  z-index: 2;
+  padding: var(--folga) 1.3rem 1rem;
+  background: linear-gradient(to top, rgb(var(--noite) / .9), rgb(var(--noite) / .68) calc(100% - var(--folga)), rgb(var(--noite) / .34) calc(100% - var(--folga) * .6), rgb(var(--noite) / .1) calc(100% - var(--folga) * .25), rgb(var(--noite) / 0));
+}
+.placa .letreiro {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-bottom: -.06em;
+  font-size: clamp(1.6rem, min(calc((100cqi - 2.6rem) / (var(--letras) * .39)), 17cqmin), 5rem);
+  line-height: 1.12; /* acento e cedilha cabem na própria linha: nada é cortado, nem sobra pedaço da linha escondida */
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.placa-dados { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; margin-top: .15rem; }
+.placa-preco { color: var(--destaque); font: 400 2.1rem/1.1 var(--letreiro); }
+.placa-agendar { margin-left: auto; text-decoration: underline; text-decoration-color: var(--latao); text-underline-offset: .35em; }
+@container (max-width: 17rem) {
+  .placa-texto { --folga: 2.4rem; padding-inline: .8rem; padding-bottom: .65rem; }
+  .placa .letreiro { font-size: clamp(1.6rem, min(calc((100cqi - 1.6rem) / (var(--letras) * .39)), 2.2rem), 2.2rem); }
+  .placa-dados { justify-content: space-between; margin-top: 0; font-size: .9375rem; }
+  .placa-preco { font-size: 1.7rem; }
+  .placa-agendar { display: none; }
+}
+/* Muito estreita para o preço e a duração na mesma linha: um embaixo do outro em todas, para as vizinhas combinarem */
+@container (max-width: 13rem) { .placa-dados { flex-direction: column; } }
 
 .barbeiros-topo { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .5rem 3rem; margin-bottom: 1.6rem; }
 .barbeiros-topo p { max-width: 24rem; padding-bottom: 1.2rem; color: var(--camisa-suave); }
 .barbeiro {
   display: grid;
-  grid-template-columns: minmax(13rem, 1fr) minmax(0, 3fr) auto;
+  grid-template-columns: minmax(13rem, 1.3fr) minmax(0, 3fr) auto;
   align-items: end;
   gap: 1.2rem clamp(1.5rem, 4vw, 4rem);
   padding: 2.2rem 0 1.9rem;
@@ -152,7 +178,7 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(var(--fundo), rgb(18 10 9 / .66) 22% 76%, var(--fundo));
+  background: linear-gradient(var(--fundo), rgb(var(--noite) / .66) 22% 76%, var(--fundo));
 }
 .fecho-imagem { position: absolute; inset: -14% 0; z-index: -2; width: 100%; height: 128%; object-fit: cover; object-position: 40% 50%; }
 .fecho-texto { display: grid; justify-items: center; gap: 2.4rem; }
@@ -160,9 +186,17 @@
 
 .sem-js { padding: 2rem var(--margem); }
 
+@media (max-width: 80rem) {
+  .servicos { --colunas: var(--media); }
+  .parede li { grid-area: var(--em-media); }
+}
+
 @media (max-width: 60rem) {
-  .servicos, .secao:has(.estado-vazio) { grid-template-columns: minmax(0, 1fr); }
-  .servicos .titulo { position: static; }
+  /* Aqui o texto cobre quase todo o filme. Esta sombra acompanha o tamanho dele, e nem os trechos claros atrapalham a leitura. */
+  .abertura-texto { background: linear-gradient(to top, transparent, rgb(var(--noite) / .36) 24%, rgb(var(--noite) / .36) calc(100% - var(--acima)), transparent); }
+  .servicos { --colunas: 2; }
+  .parede li { grid-area: var(--em-2); }
+  .secao:has(.estado-vazio) { grid-template-columns: minmax(0, 1fr); }
   .barbeiro { grid-template-columns: minmax(0, 1fr) auto; }
   .barbeiro .pente { grid-column: 1 / -1; grid-row: 2; }
 }
@@ -179,20 +213,13 @@
   .abertura-acao { font-size: 1.125rem; }
   .abertura-acao .botao, .fecho .botao { width: 100%; }
   .abertura-sombra {
-    background: linear-gradient(to top, var(--fundo) 4%, rgb(18 10 9 / .84) 38%, rgb(18 10 9 / .56) 66%, rgb(18 10 9 / .38) 82%, rgb(18 10 9 / .7) 100%);
+    background: linear-gradient(to top, var(--fundo) 4%, rgb(var(--noite) / .84) 38%, rgb(var(--noite) / .56) 66%, rgb(var(--noite) / .38) 82%, rgb(var(--noite) / .7) 100%);
   }
-  .placa {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-    gap: .3rem 1rem;
-    min-height: 0;
-    padding: 1.1rem 1.2rem 1.2rem;
-  }
-  .placa-nome { grid-area: 1 / 1; flex-direction: row-reverse; align-items: center; justify-content: start; gap: .8rem; margin: 0; }
-  .placa .corte { font-size: clamp(1.5rem, calc((100cqi - 13.4rem) / (var(--letras) * .39)), 4rem); }
-  .placa .icone { width: 3rem; }
-  .placa-dados { grid-area: 1 / 2 / 3 / 3; flex-direction: column-reverse; align-items: flex-end; gap: .45rem; }
+  /* No celular, uma foto de ponta a ponta e duas lado a lado, como diz a função linhaInteira, em regras.js */
+  .servicos:has(.parede) { grid-auto-rows: auto; }
+  .servicos:has(.parede) .servicos-topo { grid-area: auto / 1 / auto / -1; gap: .2rem; padding-bottom: 1rem; }
+  .parede li { grid-area: auto; aspect-ratio: 3 / 4; }
+  .parede .linha-inteira { grid-column: 1 / -1; aspect-ratio: 6 / 5; }
   .barbeiro { padding: 1.7rem 0 1.4rem; }
   .fecho { min-height: 64svh; }
   .fecho h2 { max-width: 2.9em; font-size: min(calc((100vw - 2 * var(--margem)) / 2.55), 24svh); }
@@ -203,4 +230,6 @@
   .placa-agendar { transition: text-decoration-color .2s; }
   .placa:hover .placa-agendar { text-decoration-color: currentColor; }
   .placa:hover::before { opacity: 1; }
+  .placa .foto img { transition: scale .7s cubic-bezier(.2, .7, .3, 1); }
+  .placa:hover .foto img { scale: 1.05; }
 }

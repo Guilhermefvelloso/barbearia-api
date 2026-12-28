@@ -18,18 +18,26 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import br.com.barbearia.aviso.Aviso;
 import br.com.barbearia.aviso.TipoAviso;
 import br.com.barbearia.barbeiro.Barbeiro;
 import br.com.barbearia.barbeiro.BarbeiroService;
+import br.com.barbearia.barbeiro.DiaDaSemana;
 import br.com.barbearia.cliente.Cliente;
 import br.com.barbearia.cliente.ClienteService;
 import br.com.barbearia.comum.ConflitoException;
 import br.com.barbearia.comum.RegraNegocioException;
+import br.com.barbearia.fechamento.Calendario;
+import br.com.barbearia.fechamento.DataFechada;
+import br.com.barbearia.fechamento.DataFechadaService;
 import br.com.barbearia.servico.Desenho;
 import br.com.barbearia.servico.Servico;
 import br.com.barbearia.servico.ServicoService;
@@ -52,12 +60,16 @@ class AgendamentoServiceTest {
     private final ClienteService clienteService = mock(ClienteService.class);
     private final BarbeiroService barbeiroService = mock(BarbeiroService.class);
     private final ServicoService servicoService = mock(ServicoService.class);
+    private final DataFechadaService dataFechadaService = mock(DataFechadaService.class);
     private final ApplicationEventPublisher eventos = mock(ApplicationEventPublisher.class);
     private final AgendamentoService service =
-            new AgendamentoService(repository, clienteService, barbeiroService, servicoService, RELOGIO, eventos);
+            new AgendamentoService(repository, clienteService, barbeiroService, servicoService, dataFechadaService,
+                    RELOGIO, eventos);
     private final Servico corte = new Servico("Corte", 30, new BigDecimal("45.00"), Desenho.CORTE);
     private final Servico barba = new Servico("Barba", 20, new BigDecimal("30.00"), Desenho.BARBA);
     private final Servico luzes = new Servico("Luzes", 90, new BigDecimal("150.00"), Desenho.LUZES);
+    /** O nome não diz o que ele inclui. Quem diz é o tipo. */
+    private final Servico combo = new Servico("Combo", 40, new BigDecimal("70.00"), Desenho.CORTE_E_BARBA);
 
     @BeforeEach
     void prepararCadastros() {
@@ -65,7 +77,9 @@ class AgendamentoServiceTest {
         when(servicoService.encontrar(1L)).thenReturn(corte);
         when(servicoService.encontrar(2L)).thenReturn(barba);
         when(servicoService.encontrar(3L)).thenReturn(luzes);
+        when(servicoService.encontrar(4L)).thenReturn(combo);
         usarExpediente("09:00", "12:00");
+        fechar();
         when(repository.save(any(Agendamento.class))).thenAnswer(chamada -> chamada.getArgument(0));
     }
 
@@ -117,6 +131,61 @@ class AgendamentoServiceTest {
         assertThat(horariosLivres(HOJE.plusDays(1))).hasSize(96).startsWith("00:00").endsWith("23:45");
     }
 
+    /** Amanhã, 15/01/2027, é sexta. */
+    @Test
+    void naoAgendaNemMostraLivreODiaDaSemanaEmQueOBarbeiroNaoTrabalha() {
+        LocalDate sexta = HOJE.plusDays(1);
+        usarDias(EnumSet.complementOf(EnumSet.of(DiaDaSemana.SEXTA)));
+
+        assertThat(horariosLivres(sexta)).isEmpty();
+        assertThat(diasLivres(HOJE, HOJE.plusDays(7)))
+                .containsExactlyElementsOf(HOJE.datesUntil(HOJE.plusDays(8)).filter(dia -> !dia.equals(sexta)).toList());
+        assertThat(service.listarDiasFechados(1L, HOJE, HOJE.plusDays(8))).containsExactly(sexta, sexta.plusDays(7));
+        assertRecusado("2027-01-15T10:00", "Esse dia está fechado para Carlos. Escolha outra data.");
+    }
+
+    @Test
+    void naoAgendaNemMostraLivreADataFechada() {
+        LocalDate amanha = HOJE.plusDays(1);
+        fechar(amanha);
+
+        assertThat(horariosLivres(amanha)).isEmpty();
+        assertThat(diasLivres(HOJE, HOJE.plusDays(2))).containsExactly(HOJE, HOJE.plusDays(2));
+        assertThat(service.listarDiasFechados(1L, HOJE, HOJE.plusDays(2))).containsExactly(amanha);
+        assertRecusado("2027-01-15T10:00", "Esse dia está fechado para Carlos. Escolha outra data.");
+        assertThat(agendar("2027-01-16T10:00").inicio()).isEqualTo("2027-01-16T10:00");
+    }
+
+    /** Um dia sem vaga não aparece nos livres nem nos fechados. É assim que o site separa os dois. */
+    @Test
+    void oDiaLotadoNaoEODiaFechado() {
+        List<Agendamento> agenda = List.of(ocupar(HOJE.plusDays(1), "09:00", 180));
+        when(repository.buscarAtivos(eq(1L), any(), any())).thenReturn(agenda);
+        fechar(HOJE.plusDays(2));
+
+        assertThat(diasLivres(HOJE, HOJE.plusDays(3))).containsExactly(HOJE, HOJE.plusDays(3));
+        assertThat(service.listarDiasFechados(1L, HOJE, HOJE.plusDays(3))).containsExactly(HOJE.plusDays(2));
+    }
+
+    @Test
+    void mostraQuemEstaMarcadoEmDiaFechadoSemCancelar() {
+        Agendamento naDataFechada = salvo("2027-01-20T10:00", corte);
+        Agendamento noDiaDeFolga = salvo("2027-01-17T10:00", corte, barba);
+        List<Agendamento> marcados = List.of(noDiaDeFolga, salvo("2027-01-18T10:00", corte), naDataFechada);
+        when(repository.buscarAtivosDesde(LocalDateTime.of(2027, 1, 14, 10, 5))).thenReturn(marcados);
+        when(dataFechadaService.calendario(HOJE, null))
+                .thenReturn(new Calendario(List.of(new DataFechada(LocalDate.of(2027, 1, 20), null, "Feriado"))));
+        // Muda o cadastro que os três já usam, como quem edita o barbeiro depois de agendar
+        barbeiroService.encontrar(1L).atualizar("Carlos", LocalTime.of(9, 0), LocalTime.of(12, 0),
+                EnumSet.range(DiaDaSemana.SEGUNDA, DiaDaSemana.SABADO), Set.of(corte, barba));
+
+        assertThat(service.listarEmDiasFechados()).extracting(ItemDaAgendaResponse::inicio)
+                .containsExactly(noDiaDeFolga.getInicio(), naDataFechada.getInicio());
+        assertThat(List.of(naDataFechada, noDiaDeFolga)).extracting(Agendamento::getStatus)
+                .containsOnly(StatusAgendamento.AGENDADO);
+        verifyNoInteractions(eventos);
+    }
+
     @Test
     void naoMostraHorariosLivresDeBarbeiroDesativado() {
         barbeiroService.encontrar(1L).desativar();
@@ -139,6 +208,44 @@ class AgendamentoServiceTest {
                 .isInstanceOf(RegraNegocioException.class).hasMessage(mensagem);
         assertThatThrownBy(() -> service.listarDiasLivres(1L, HOJE, HOJE, servicoId, adicionais))
                 .isInstanceOf(RegraNegocioException.class).hasMessage(mensagem);
+    }
+
+    /** O Combo é do tipo corte e barba. Não importa a ordem, nem se é o principal ou um dos adicionais. */
+    @ParameterizedTest
+    @CsvSource({
+            "4, 1,     Combo já inclui Corte. Escolha só um dos dois.",
+            "4, 2,     Combo já inclui Barba. Escolha só um dos dois.",
+            "1, 4,     Combo já inclui Corte. Escolha só um dos dois.",
+            "2, 4,     Combo já inclui Barba. Escolha só um dos dois.",
+            "3, 4 & 2, Combo já inclui Barba. Escolha só um dos dois."})
+    void recusaJuntoOQueOCorteEBarbaJaInclui(long servicoId, String adicionalIds, String mensagem) {
+        usarServicos(corte, barba, luzes, combo);
+        Set<Long> adicionais = Arrays.stream(adicionalIds.split(" & ")).map(Long::valueOf).collect(Collectors.toSet());
+
+        assertRecusado(new AgendamentoRequest(1L, 1L, servicoId, adicionais, AMANHA_AS_10), mensagem);
+        assertThatThrownBy(() -> service.listarHorariosLivres(1L, HOJE, servicoId, adicionais))
+                .isInstanceOf(RegraNegocioException.class).hasMessage(mensagem);
+        assertThatThrownBy(() -> service.listarDiasLivres(1L, HOJE, HOJE, servicoId, adicionais))
+                .isInstanceOf(RegraNegocioException.class).hasMessage(mensagem);
+    }
+
+    @Test
+    void corteEBarbaCombinaComOutrosTiposECorteCombinaComBarba() {
+        usarExpediente("09:00", "18:00");
+        usarServicos(corte, barba, luzes, combo);
+
+        assertThat(agendarCom(4L, 3L)).isEqualTo("2027-01-15T12:10");
+        assertThat(agendarCom(1L, 2L)).isEqualTo("2027-01-15T10:50");
+        assertThat(agendarCom(3L, 1L, 2L)).isEqualTo("2027-01-15T12:20");
+    }
+
+    /** Quem escolheu outro tipo decidiu que o serviço não inclui os dois, mesmo com esse nome. */
+    @Test
+    void oQueValeEOTipoDoServicoENaoONome() {
+        usarServicos(corte, barba, combo);
+        combo.atualizar("Corte e barba", 40, new BigDecimal("70.00"), Desenho.GENERICO);
+
+        assertThat(agendarCom(4L, 1L)).isEqualTo("2027-01-15T11:10");
     }
 
     @Test
@@ -246,6 +353,11 @@ class AgendamentoServiceTest {
         verifyNoInteractions(eventos);
     }
 
+    /** Às 10h de amanhã. Devolve a hora em que termina. */
+    private LocalDateTime agendarCom(Long servicoId, Long... adicionais) {
+        return service.agendar(new AgendamentoRequest(1L, 1L, servicoId, Set.of(adicionais), AMANHA_AS_10)).fim();
+    }
+
     private List<String> horariosLivres(LocalDate data, Long... adicionais) {
         return service.listarHorariosLivres(1L, data, 1L, Set.of(adicionais)).stream()
                 .map(horario -> horario.inicio().toLocalTime().toString()).toList();
@@ -265,8 +377,29 @@ class AgendamentoServiceTest {
     }
 
     private void usarExpediente(String inicio, String fim) {
-        when(barbeiroService.encontrar(1L)).thenReturn(
-                new Barbeiro("Carlos", LocalTime.parse(inicio), LocalTime.parse(fim), Set.of(corte, barba)));
+        usar(new Barbeiro("Carlos", LocalTime.parse(inicio), LocalTime.parse(fim), EnumSet.allOf(DiaDaSemana.class),
+                Set.of(corte, barba)));
+    }
+
+    private void usarDias(Set<DiaDaSemana> dias) {
+        usar(new Barbeiro("Carlos", LocalTime.of(9, 0), LocalTime.of(12, 0), dias, Set.of(corte, barba)));
+    }
+
+    private void usarServicos(Servico... servicos) {
+        Barbeiro atual = barbeiroService.encontrar(1L);
+        usar(new Barbeiro("Carlos", atual.getInicioExpediente(), atual.getFimExpediente(), atual.getDias(),
+                Set.of(servicos)));
+    }
+
+    private void usar(Barbeiro barbeiro) {
+        when(barbeiroService.encontrar(1L)).thenReturn(barbeiro);
+        when(barbeiroService.encontrarParaAgendar(1L)).thenReturn(barbeiro);
+    }
+
+    /** Para a barbearia toda. */
+    private void fechar(LocalDate... datas) {
+        when(dataFechadaService.calendario(any(), any())).thenReturn(
+                new Calendario(Stream.of(datas).map(data -> new DataFechada(data, null, null)).toList()));
     }
 
     private void usarDuracao(int minutos) {
