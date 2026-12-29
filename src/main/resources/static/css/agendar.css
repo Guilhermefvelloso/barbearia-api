@@ -296,6 +296,16 @@
 .barra-total span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .barra-total b { display: block; color: var(--destaque); font: 400 2.375rem/1 var(--letreiro); }
 .barra .botao { flex: none; min-height: 3.375rem; padding-inline: 1.625rem; font-size: 1.0625rem; font-weight: 700; }
+/* Nos celulares mais estreitos, o botão cede lugar para "Corte, barba e sobrancelha" caber inteiro ao lado */
+@media (max-width: 23.4rem) {
+  .barra { gap: .625rem; }
+  .barra .botao { padding-inline: 1.125rem; }
+}
+@media (max-width: 22rem) {
+  .barra { gap: .5rem; }
+  .barra-total { font-size: .875rem; }
+  .barra .botao { padding-inline: .875rem; font-size: 1rem; }
+}
 /* Falta escolher: só o contorno. O toque diz o que falta. */
 .barra .falta { background: none; box-shadow: inset 0 0 0 2px var(--chapa); color: var(--na-foto); }
 body:has(.barra:not([hidden])) .avisos { bottom: calc(6.75rem + env(safe-area-inset-bottom)); }
