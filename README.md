@@ -1,48 +1,92 @@
-<div align="center">
+<h1 align="center">Barbearia Quinze</h1>
 
-# 💈 Barbearia API
+<p align="center">
+  Site e API de agendamento para barbearias: o cliente marca sozinho e a barbearia recebe o aviso no WhatsApp.
+</p>
 
-**API REST e site de agendamento para barbearias**
+<p align="center">
+  <b>Site no ar:</b> <a href="https://barbearia-quinze.vercel.app">barbearia-quinze.vercel.app</a>
+</p>
 
-![Java](https://img.shields.io/badge/Java_21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
-![Spring Boot](https://img.shields.io/badge/Spring_Boot_4-6DB33F?style=for-the-badge&logo=springboot&logoColor=white)
-![Spring Security](https://img.shields.io/badge/Spring_Security-6DB33F?style=for-the-badge&logo=springsecurity&logoColor=white)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL_17-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
-![Flyway](https://img.shields.io/badge/Flyway-CC0200?style=for-the-badge&logo=flyway&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
-![Swagger](https://img.shields.io/badge/Swagger-85EA2D?style=for-the-badge&logo=swagger&logoColor=black)
-![JUnit](https://img.shields.io/badge/JUnit-25A162?style=for-the-badge&logo=junit5&logoColor=white)
-![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
-![GSAP](https://img.shields.io/badge/GSAP-0AE448?style=for-the-badge&logo=gsap&logoColor=black)
+<p align="center">
+  <img src="https://img.shields.io/badge/Java_21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 21"/>
+  <img src="https://img.shields.io/badge/Spring_Boot_4-6DB33F?style=for-the-badge&logo=springboot&logoColor=white" alt="Spring Boot 4"/>
+  <img src="https://img.shields.io/badge/Spring_Security-6DB33F?style=for-the-badge&logo=springsecurity&logoColor=white" alt="Spring Security"/>
+  <img src="https://img.shields.io/badge/PostgreSQL_17-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL 17"/>
+  <img src="https://img.shields.io/badge/Flyway-CC0200?style=for-the-badge&logo=flyway&logoColor=white" alt="Flyway"/>
+  <img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker"/>
+  <img src="https://img.shields.io/badge/Swagger-85EA2D?style=for-the-badge&logo=swagger&logoColor=black" alt="Swagger"/>
+  <img src="https://img.shields.io/badge/JUnit-25A162?style=for-the-badge&logo=junit5&logoColor=white" alt="JUnit"/>
+  <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" alt="JavaScript"/>
+  <img src="https://img.shields.io/badge/GSAP-0AE448?style=for-the-badge&logo=gsap&logoColor=black" alt="GSAP"/>
+</p>
 
-</div>
+<p align="center">
+  <img src="docs/inicio.webp" alt="Página inicial da Barbearia Quinze, com o título Corte com hora marcada sobre a foto de uma máquina de corte e o botão Agendar horário" width="900"/>
+</p>
 
-## ✨ Funcionalidades
+## O projeto
 
-- **Site:** agendamento em etapas, agenda e cadastros, feitos primeiro para o celular.
-- **Tema claro e escuro:** um botão de sol e lua em todas as páginas. O escuro é o padrão, e a escolha fica salva no navegador.
-- **Área da barbearia:** a agenda, os cadastros e a documentação só abrem com usuário e senha.
-- **Clientes:** cadastro com telefone único, guardado só com números.
-- **Barbeiros:** cadastro com os dias da semana em que cada um trabalha, o expediente e os serviços que faz.
-- **Datas fechadas:** feriado ou folga, para a barbearia toda ou para um barbeiro. Nada é cancelado: quem já estava marcado aparece em um aviso.
-- **Serviços:** catálogo com preço, duração em minutos e uma foto para cada tipo de serviço. A duração reserva o tempo certo e, no site, só aparece na área da barbearia.
-- **Edição sem surpresa:** mudar dias, expediente, preço, duração ou serviços não altera o que já está agendado.
-- **Desativar e reativar:** barbeiros e serviços saem do site sem perder o registro e podem voltar depois.
-- **Agendamentos:** marcação sem horários sobrepostos e só com quem faz o serviço, com cancelamento.
-- **Combos:** quem escolhe Corte ou Barba vê os dois juntos e o completo, com Sobrancelha, já com a economia. Os preços vêm do cadastro, e o combo só aparece quando sai mais barato e há um barbeiro que faz tudo.
-- **Serviços adicionais:** o cliente junta vários serviços no mesmo horário e vê o preço total. Só aparecem os barbeiros que fazem todos. Cada agendamento leva um só serviço de cabelo: Corte, Corte e barba, Nevou ou Luzes.
-- **Meu horário:** com o código recebido ao agendar e o telefone, o cliente vê e cancela o próprio agendamento.
-- **Agenda:** todos os barbeiros juntos, por dia e em ordem de horário, com o total e o valor previsto. Em hoje, mostra quem está na cadeira e quem é o próximo. Um toque no telefone do cliente liga, e outro abre o WhatsApp. Se os dias escolhidos estiverem vazios, mostra quantos vêm nos próximos 30 dias e leva ao primeiro.
+Marcar horário por mensagem dá trabalho: alguém precisa responder, conferir a agenda e evitar que dois clientes caiam no mesmo horário. Aqui o cliente escolhe o serviço, o barbeiro e um horário que está mesmo livre, e a barbearia acompanha tudo em uma agenda.
+
+**Principais funcionalidades:**
+
+- **Agendamento em etapas:** serviço, adicionais, barbeiro, data, horário e contato, feito primeiro para o celular. A etapa em que não há o que escolher é pulada.
+- **Sem horários sobrepostos:** o site só oferece o que está livre, e o banco recusa dois agendamentos no mesmo horário do mesmo barbeiro.
+- **Combos:** quem escolhe Corte ou Barba vê os dois juntos e o completo, com Sobrancelha, já com a economia. O combo só aparece quando sai mais barato e há um barbeiro que faz tudo.
+- **Serviços adicionais:** vários serviços no mesmo horário, com o preço total e o tempo somado.
+- **Meu horário:** com o código recebido ao agendar e o telefone, o cliente vê e cancela o próprio agendamento, sem criar conta.
+- **Agenda:** todos os barbeiros juntos, por dia, com quem está na cadeira, quem é o próximo e o valor previsto. Um toque liga para o cliente ou abre o WhatsApp.
 - **Novidades na tela:** com a Agenda aberta, um agendamento novo aparece em até 10 segundos, com destaque, contador e som opcional.
-- **Aviso no celular:** WhatsApp ou Telegram ao agendar e ao cancelar, com o nome e o telefone do cliente e um link para conversar com ele.
-- **Cliente que volta:** quem já tem cadastro agenda de novo usando o mesmo telefone.
-- **Horários livres:** opções na hora cheia e na meia hora, dentro do expediente do barbeiro. Agendamentos antigos em outros minutos continuam valendo. Os dias com vaga ficam em destaque, e os lotados e os fechados têm aparências diferentes.
-- **Dados da barbearia:** nome, WhatsApp, endereço e Instagram em um só lugar. O site mostra só o que estiver preenchido.
-- **Erros claros:** a resposta mostra qual campo está errado e por quê.
-- **Várias instâncias:** o login e os limites de tentativas ficam no banco, então duas ou mais cópias da API trabalham juntas.
-- **Documentação interativa:** depois de entrar, todos os endpoints podem ser testados pelo Swagger.
+- **Aviso no celular:** WhatsApp ou Telegram ao agendar e ao cancelar, com o nome, o telefone e um link para conversar com o cliente.
+- **Cadastros:** barbeiros, com dias, expediente e o que cada um faz; serviços, com preço, duração e foto; e datas fechadas. Mudar um cadastro não altera o que já está agendado.
+- **Desativar e reativar:** barbeiros e serviços saem do site sem perder o registro.
+- **Tema claro e escuro:** um botão em todas as páginas, com a escolha salva no navegador.
 
-## 🏗️ Como funciona
+## Telas
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/servico.webp" alt="Primeira etapa do agendamento, com seis serviços em fotos e o resumo do horário ao lado"/><br/><b>Escolha do serviço</b><br/>Cada serviço com foto e preço, e o resumo do horário sempre ao lado.</td>
+    <td width="50%"><img src="docs/combo.webp" alt="Etapa dos combos, com corte e barba por 40 reais e corte, barba e sobrancelha por 45 reais"/><br/><b>Combos</b><br/>Quem escolhe Corte ou Barba vê o pacote que sai mais barato e quanto economiza.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/barbeiro.webp" alt="Etapa do barbeiro, com três barbeiros, os dias e o expediente de cada um"/><br/><b>Escolha do barbeiro</b><br/>Só aparece quem faz tudo o que foi pedido. O pente mostra as horas em que cada um atende.</td>
+    <td width="50%"><img src="docs/data.webp" alt="Etapa da data, com 14 dias, dois domingos fechados e um dia lotado"/><br/><b>Dias com vaga</b><br/>Duas semanas de uma vez: os dias livres em destaque, os lotados riscados e os fechados à parte.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/marcado.webp" alt="Confirmação com o carimbo de horário marcado, os dados e o código do cliente"/><br/><b>Horário marcado</b><br/>O bilhete traz um código. Com ele e o telefone, o cliente vê ou cancela sozinho.</td>
+    <td width="50%"><img src="docs/agenda.webp" alt="Agenda com os agendamentos do dia, filtros por período e por barbeiro e o total previsto"/><br/><b>Agenda da barbearia</b><br/>Quem está na cadeira, quem é o próximo, o valor previsto e o WhatsApp de cada cliente.</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/cadastros.webp" alt="Tela de cadastros, com a lista de barbeiros e a de serviços"/><br/><b>Cadastros</b><br/>Barbeiros, serviços, preços, expediente e datas fechadas, sem mexer no código.</td>
+    <td width="50%"><img src="docs/claro.webp" alt="Serviços da página inicial no tema claro"/><br/><b>Tema claro</b><br/>Um botão em todas as páginas troca o tema, e a escolha fica salva.</td>
+  </tr>
+</table>
+
+<p align="center">
+  <img src="docs/celular.webp" alt="Página inicial, escolha do serviço, dias com vaga e horário marcado no celular" width="900"/>
+</p>
+
+As telas são as do projeto, com clientes, telefones e agendamentos de exemplo.
+
+## Regras do agendamento
+
+| Regra | O que a API confere |
+|---|---|
+| Horário livre | O barbeiro não pode ter outro agendamento no mesmo tempo, contando os adicionais |
+| Hora cheia ou meia hora | Um horário como 09:15 é recusado |
+| Dia de trabalho | O barbeiro atende naquele dia da semana, e a data não está fechada |
+| Quem faz o serviço | O barbeiro precisa fazer todos os serviços escolhidos |
+| Um serviço de cabelo | Corte, Corte e barba, Nevou e Luzes não vão juntos no mesmo horário |
+| Barba repetida | Barba não vai junto com "Corte e barba", que já inclui a barba |
+| Preço do combo | Corte e Barba separados são recusados quando o barbeiro também faz "Corte e barba" e ele sai mais barato |
+
+As regras valem no servidor, e não só na tela. Quando algo não passa, a resposta diz o motivo.
+
+Fechar uma data não cancela nada: quem já estava marcado aparece em um aviso na Agenda. Agendamentos antigos em outros minutos continuam valendo.
+
+## Como funciona
 
 ```mermaid
 flowchart LR
@@ -66,7 +110,7 @@ flowchart LR
 | **Flyway** | Cria e versiona as tabelas |
 | **Aviso** | Escolhe o canal com Factory Method e envia antes da resposta, com tempo limite |
 
-## 🖥️ Site
+## Site
 
 | Página | Acesso | O que faz |
 |---|---|---|
@@ -84,34 +128,7 @@ Para abrir rápido no celular, o servidor entrega cada página com o CSS e a fon
 
 Quem abre uma página protegida sem entrar vai para o login e, depois dele, volta para a página que pediu.
 
-## 📷 Fotos dos serviços
-
-As fotos ficam em `src/main/resources/static/img/fotos`. Cada tipo de serviço tem a sua, em dois tamanhos: um para o computador e outro para o celular. A autoria e a licença de cada uma estão em [CREDITOS.md](CREDITOS.md).
-
-Elas aparecem na página inicial, em cada opção do Agendar e no bilhete da confirmação, do Meu horário e do login. No computador, a foto do serviço escolhido também acompanha todas as etapas.
-
-| Tipo no cadastro | Computador | Celular |
-|---|---|---|
-| Corte | `corte.jpg` | `corte-celular.jpg` |
-| Barba | `barba.jpg` | `barba-celular.jpg` |
-| Corte e barba | `corte-e-barba.jpg` | `corte-e-barba-celular.jpg` |
-| Sobrancelha | `sobrancelha.jpg` | `sobrancelha-celular.jpg` |
-| Nevou | `nevou.jpg` | `nevou-celular.jpg` |
-| Luzes | `luzes.jpg` | `luzes-celular.jpg` |
-| Outro serviço | `generico.jpg` | `generico-celular.jpg` |
-
-Para trocar uma foto:
-
-1. Escolha uma foto sua ou uma com licença livre. Se aparecer um cliente, peça a autorização dele.
-2. Corte na vertical, na proporção 4:5, com o assunto no centro e um pouco acima do meio. Na página inicial, o nome e o preço ficam por cima da parte de baixo.
-3. Salve em JPG nos dois tamanhos: 1000 × 1250 para o computador e 480 × 600 para o celular, com até uns 200 KB.
-4. Substitua os dois arquivos, com os mesmos nomes, e reinicie a API.
-5. Veja como ela ficou no Agendar. O enquadramento de algumas fotos está em `css/agendar.css`, nas linhas com `data-foto`.
-6. Atualize a linha da foto no `CREDITOS.md`.
-
-Se um arquivo faltar ou não abrir, o site mostra o desenho do serviço no lugar.
-
-## 🔗 Endpoints
+## Endpoints
 
 **Livres**, usados pelas páginas do cliente. Nenhum mostra nome ou telefone de clientes:
 
@@ -159,19 +176,13 @@ Os serviços adicionais são opcionais. Para marcar, envie `"adicionalIds": [2, 
 
 Ao marcar, a resposta traz o `codigo` do cliente, usado em `/meu-horario`.
 
-A API recusa, com status 422 e uma mensagem que diz o motivo:
+O que fere as [regras do agendamento](#regras-do-agendamento) volta com status 422 e uma mensagem que diz o motivo.
 
-- um horário que não seja na hora cheia ou na meia hora, como 09:15;
-- um dia fechado;
-- dois serviços de cabelo juntos, entre Corte, Corte e barba, Nevou e Luzes;
-- Barba junto com "Corte e barba", que já inclui a barba;
-- Corte e Barba separados, quando o barbeiro também faz "Corte e barba" e ele sai mais barato.
-
-## 🚀 Como rodar
+## Como rodar
 
 Você precisa do **JDK 21** e do **Docker** aberto.
 
-Antes da primeira vez, crie o usuário e a senha da área da barbearia, como explica a seção [Login](#-login).
+Antes da primeira vez, crie o usuário e a senha da área da barbearia, como explica a seção [Login](#login).
 
 ```bash
 # 1. Suba o banco
@@ -187,7 +198,7 @@ Depois, abra o site em **http://localhost:8080**. Na primeira vez, clique em **�
 
 A documentação da API fica em **http://localhost:8080/swagger-ui.html** e também pede o login.
 
-## 🔒 Login
+## Login
 
 A área da barbearia tem um único usuário administrador, definido em duas variáveis de ambiente:
 
@@ -210,10 +221,10 @@ Bom saber:
 - Ele fica no banco e continua valendo quando a API reinicia. Trocar o usuário ou a senha encerra todos os logins abertos.
 - Depois de 10 erros em 15 minutos no mesmo endereço de rede, é preciso esperar.
 - O cookie da sessão é `HttpOnly` e `SameSite=Lax`, e passa a `Secure` quando o acesso é por HTTPS.
-- Na internet, use sempre HTTPS. Na [Vercel](#%EF%B8%8F-vercel-e-neon), tudo já vem configurado. Em outra hospedagem com um proxy na frente da API, defina também `SERVER_FORWARD_HEADERS_STRATEGY=native`, para ela reconhecer o HTTPS e o endereço de cada visitante.
+- Na internet, use sempre HTTPS. Na [Vercel](#vercel-e-neon), tudo já vem configurado. Em outra hospedagem com um proxy na frente da API, defina também `SERVER_FORWARD_HEADERS_STRATEGY=native`, para ela reconhecer o HTTPS e o endereço de cada visitante.
 - **Nunca** coloque a senha no código ou no Git.
 
-## 🏪 Dados da barbearia
+## Dados da barbearia
 
 Ficam em `src/main/resources/application.yml`. Preencha entre as aspas e reinicie a API:
 
@@ -231,7 +242,7 @@ barbearia:
 - WhatsApp ou Instagram em um formato inválido também não aparece, e o log explica como corrigir.
 - Para não publicar algum dado no Git, deixe o campo vazio e use uma variável de ambiente: `BARBEARIA_DADOS_NOME`, `BARBEARIA_DADOS_WHATSAPP`, `BARBEARIA_DADOS_ENDERECO` ou `BARBEARIA_DADOS_INSTAGRAM`.
 
-## 🔑 Meu horário
+## Meu horário
 
 - O código tem 10 letras e números sorteados, como `ABCDE-FGHJK`, e aparece uma única vez, na confirmação.
 - O banco guarda só um resumo do código (SHA-256). Um código perdido não pode ser recuperado, e nesse caso a barbearia cancela pela Agenda.
@@ -239,7 +250,7 @@ barbearia:
 - Depois de 10 erros em 15 minutos no mesmo endereço de rede, é preciso esperar.
 - Agendamentos feitos antes dessa função continuam valendo, mas não têm código.
 
-## 🔔 Aviso no celular
+## Aviso no celular
 
 É opcional e vem desligado. Ao agendar e ao cancelar, a barbearia recebe o que precisa para falar com o cliente:
 
@@ -269,14 +280,14 @@ Para ligar, crie as variáveis de ambiente do canal escolhido e reinicie a API:
 | `AVISO_TELEGRAM_TOKEN` | O token que o [BotFather](https://t.me/BotFather) mostra ao criar o bot |
 | `AVISO_TELEGRAM_CHAT` | O ID da conversa que recebe os avisos |
 
-No Windows, o passo a passo é o mesmo do [Login](#-login).
+No Windows, o passo a passo é o mesmo do [Login](#login).
 
 - O aviso sai depois que o agendamento é salvo e antes de a API responder. Ele tem 3 segundos para isso. Se falhar ou demorar, o agendamento continua valendo.
 - Se faltar alguma variável, a API funciona normalmente e o log diz qual falta, sem mostrar os valores.
 - O CallMeBot é um serviço de terceiros, gratuito só para uso pessoal.
 - **Nunca** coloque telefone, chave ou token no código ou no Git.
 
-## ☁️ Vercel e Neon
+## Vercel e Neon
 
 A API está preparada para rodar no [Container Runtime](https://vercel.com/docs/functions/runtimes/container) da Vercel, com o PostgreSQL no [Neon](https://neon.com). No computador, nada muda.
 
@@ -291,9 +302,9 @@ A API está preparada para rodar no [Container Runtime](https://vercel.com/docs/
 | `PORT` | Sim | A porta em que a API atende e para onde a Vercel manda os pedidos. Use `8080` |
 | `PGHOST` · `PGDATABASE` · `PGUSER` · `PGPASSWORD` | Sim | O banco. O Neon cria as quatro |
 | `PGHOST_UNPOOLED` | Não | O endereço direto do banco, usado só para criar as tabelas. O Neon também cria |
-| `ADMIN_USUARIO` · `ADMIN_SENHA` | Sim | O [login](#-login) da área da barbearia |
-| `AVISO_CANAL` e as outras `AVISO_` | Não | O [aviso no celular](#-aviso-no-celular) |
-| `BARBEARIA_DADOS_`… | Não | Os [dados da barbearia](#-dados-da-barbearia), se não estiverem no `application.yml` |
+| `ADMIN_USUARIO` · `ADMIN_SENHA` | Sim | O [login](#login) da área da barbearia |
+| `AVISO_CANAL` e as outras `AVISO_` | Não | O [aviso no celular](#aviso-no-celular) |
+| `BARBEARIA_DADOS_`… | Não | Os [dados da barbearia](#dados-da-barbearia), se não estiverem no `application.yml` |
 
 Bom saber:
 
@@ -304,7 +315,34 @@ Bom saber:
 - O IP de quem visita vem do cabeçalho que a Vercel escreve. Se outro proxy ficar na frente dela, os limites de tentativas contariam o endereço dele.
 - Deixe ligada a **Deployment Protection** padrão, para as publicações antigas não ficarem abertas.
 
-## 🧪 Testes
+## Fotos dos serviços
+
+As fotos ficam em `src/main/resources/static/img/fotos`. Cada tipo de serviço tem a sua, em dois tamanhos: um para o computador e outro para o celular. A autoria e a licença de cada uma estão em [CREDITOS.md](CREDITOS.md).
+
+Elas aparecem na página inicial, em cada opção do Agendar e no bilhete da confirmação, do Meu horário e do login. No computador, a foto do serviço escolhido também acompanha todas as etapas.
+
+| Tipo no cadastro | Computador | Celular |
+|---|---|---|
+| Corte | `corte.jpg` | `corte-celular.jpg` |
+| Barba | `barba.jpg` | `barba-celular.jpg` |
+| Corte e barba | `corte-e-barba.jpg` | `corte-e-barba-celular.jpg` |
+| Sobrancelha | `sobrancelha.jpg` | `sobrancelha-celular.jpg` |
+| Nevou | `nevou.jpg` | `nevou-celular.jpg` |
+| Luzes | `luzes.jpg` | `luzes-celular.jpg` |
+| Outro serviço | `generico.jpg` | `generico-celular.jpg` |
+
+Para trocar uma foto:
+
+1. Escolha uma foto sua ou uma com licença livre. Se aparecer um cliente, peça a autorização dele.
+2. Corte na vertical, na proporção 4:5, com o assunto no centro e um pouco acima do meio. Na página inicial, o nome e o preço ficam por cima da parte de baixo.
+3. Salve em JPG nos dois tamanhos: 1000 × 1250 para o computador e 480 × 600 para o celular, com até uns 200 KB.
+4. Substitua os dois arquivos, com os mesmos nomes, e reinicie a API.
+5. Veja como ela ficou no Agendar. O enquadramento de algumas fotos está em `css/agendar.css`, nas linhas com `data-foto`.
+6. Atualize a linha da foto no `CREDITOS.md`.
+
+Se um arquivo faltar ou não abrir, o site mostra o desenho do serviço no lugar.
+
+## Testes
 
 ```bash
 ./mvnw test
@@ -312,7 +350,30 @@ Bom saber:
 
 Cada rota é testada com e sem login. Os testes de integração criam um PostgreSQL descartável no Docker, e um deles liga duas instâncias da API no mesmo banco. Com o Docker fechado, eles são ignorados. As regras que rodam no navegador são testadas com o Node 22 ou mais novo, se ele estiver instalado. Nenhum teste envia mensagens de verdade.
 
-## 🗺️ Próximos passos
+## Organização
+
+```
+barbearia-api/
+├── src/main/java/br/com/barbearia/
+│   ├── agendamento/   marcação, horários livres, agenda e "Meu horário"
+│   ├── barbeiro/      cadastro, dias de trabalho e expediente
+│   ├── servico/       catálogo, com preço e duração
+│   ├── cliente/       cadastro pelo telefone
+│   ├── fechamento/    feriados e folgas
+│   ├── aviso/         WhatsApp e Telegram, com Factory Method
+│   ├── acesso/        login e as rotas livres
+│   ├── dados/         nome e contatos da barbearia
+│   └── comum/         erros, limites de tentativas e entrega das páginas
+├── src/main/resources/
+│   ├── db/migration/  tabelas, criadas e versionadas pelo Flyway
+│   └── static/        o site: páginas, estilos, scripts, fotos e vídeo
+├── src/test/          testes da API, do banco e das regras do navegador
+├── docs/              prints deste README
+├── Dockerfile         a API e o site em uma imagem
+└── docker-compose.yml o banco, para rodar no computador
+```
+
+## Etapas concluídas
 
 - [x] Cadastros de clientes, barbeiros e serviços
 - [x] Agendamento sem horários sobrepostos
@@ -328,3 +389,10 @@ Cada rota é testada com e sem login. Os testes de integração criam um Postgre
 - [x] Publicação na Vercel
 - [x] Horários de 30 em 30 minutos e aviso com os dados do cliente
 - [x] Combos, visual novo e agendamento feito primeiro para o celular
+
+## Autor
+
+Guilherme Velloso, estudante de Engenharia de Software na Universidade de Vassouras.
+
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-0077B5?style=for-the-badge&logo=linkedin&logoColor=white)](https://www.linkedin.com/in/guilhermefrvelloso/)
+[![Portfólio](https://img.shields.io/badge/Portfólio-2563EB?style=for-the-badge&logo=vercel&logoColor=white)](https://portfolio-guilhermefevelloso.vercel.app/)
