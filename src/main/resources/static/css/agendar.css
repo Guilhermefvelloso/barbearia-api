@@ -62,6 +62,10 @@
 /* Numa tela baixa, o título encolhe até caber numa linha, para as opções aparecerem sem rolar */
 .pergunta .titulo, .bilhete .titulo { font-size: clamp(2.1rem, min(12.8vw, 6.1svh), 4.9rem); line-height: .95; }
 .pergunta p { color: var(--camisa-suave); }
+/* Quem veio por um barbeiro: o nome dele e, discreto, o caminho para a lista inteira */
+.com-quem { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.1rem; }
+.com-quem b { color: var(--camisa); font-weight: 650; }
+.com-quem .voltar { margin-block: -.7rem; }
 
 /* Cartões: a foto em cima e, numa tira escura, o nome e o preço */
 .cartoes { --nome: clamp(1.75rem, 4.6svh, 2.25rem); --lado: 1rem; flex: 1; display: grid; grid-auto-rows: minmax(clamp(9.8rem, 50svh - 9.7rem, 12.25rem), 1fr); gap: calc(.625rem + var(--ar) * .25); }
@@ -101,7 +105,7 @@
 .cartao [data-foto="CORTE_E_BARBA"] img { object-position: 50% 78%; }
 .cartao [data-foto="CORTE_E_BARBA"]:not(:only-child) img { object-position: 60% 82%; }
 :is(.cartao, .linha) [data-foto="SOBRANCELHA"] img { object-position: 60% 27%; }
-:is(.cartao, .linha) [data-foto="NEVOU"] img { object-position: 50% 26%; }
+:is(.cartao, .linha) [data-foto="NEVOU"] img { object-position: 72% 50%; }
 :is(.cartao, .linha) [data-foto="LUZES"] img { object-position: 50% 14%; }
 
 /* Adicional embaixo dos combos: uma linha */
@@ -229,7 +233,8 @@
 .bilhete-foto .foto { position: absolute; inset: 0; }
 .bilhete-foto [data-foto="CORTE_E_BARBA"] img { object-position: 50% 45%; }
 .bilhete-foto [data-foto="SOBRANCELHA"] img { object-position: 60% 25%; }
-.bilhete-foto :is([data-foto="NEVOU"], [data-foto="LUZES"]) img { object-position: 50% 20%; }
+.bilhete-foto [data-foto="NEVOU"] img { object-position: 72% 44%; }
+.bilhete-foto [data-foto="LUZES"] img { object-position: 50% 20%; }
 .bilhete-foto::after { content: ""; position: absolute; inset: 45% 0 0; background: linear-gradient(transparent, rgb(var(--noite) / .9)); }
 .bilhete-servico { position: absolute; inset: auto 1.25rem 1.1rem; z-index: 1; display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .2rem 1rem; }
 .bilhete-servico p { font: 400 clamp(2.4rem, 11vw, 4rem)/.92 var(--letreiro); text-transform: uppercase; overflow-wrap: anywhere; }
@@ -419,6 +424,7 @@ body:has(.barra:not([hidden])) .avisos { bottom: calc(6.75rem + env(safe-area-in
   .lateral-foto { position: absolute; inset: 0; display: grid; overflow: hidden; }
   .lateral-foto > .foto { grid-area: 1 / 1; }
   .lateral-foto [data-foto="SOBRANCELHA"] img { object-position: 62% 50%; }
+  .lateral-foto [data-foto="NEVOU"] img { object-position: 86% 50%; }
   .lateral-foto [data-foto="LUZES"] img { object-position: 38% 50%; }
   .lateral::before { content: ""; position: absolute; inset: 0 0 auto; z-index: 1; height: calc(150 * var(--u)); background: linear-gradient(rgb(var(--noite) / .8), transparent); }
 
@@ -460,6 +466,7 @@ body:has(.barra:not([hidden])) .avisos { bottom: calc(6.75rem + env(safe-area-in
   .cartao [data-foto="CORTE_E_BARBA"] img { object-position: 50% 70%; }
   .cartao [data-foto="CORTE_E_BARBA"]:not(:only-child) img { object-position: 60% 80%; }
   .cartao [data-foto="SOBRANCELHA"] img { object-position: 60% 20%; }
+  .cartao [data-foto="NEVOU"] img { object-position: 72% 50%; }
 
   .linhas { grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: calc(18 * var(--u)); min-height: calc(84 * var(--u)); margin-bottom: calc(30 * var(--u)); }
   .linha { gap: calc(18 * var(--u)); min-height: calc(84 * var(--u)); padding-right: calc(22 * var(--u)); }
@@ -524,6 +531,7 @@ body:has(.barra:not([hidden])) .avisos { bottom: calc(6.75rem + env(safe-area-in
   .bilhete-foto { flex: 0 0 41%; height: auto; }
   .bilhete-foto .foto img { object-position: 50% 15%; }
   .bilhete-foto [data-foto="SOBRANCELHA"] img { object-position: 62% 50%; }
+  .bilhete-foto [data-foto="NEVOU"] img { object-position: 90% 50%; }
   .bilhete-foto::after { top: 55%; }
   .bilhete-servico { inset: auto calc(36 * var(--u)) calc(32 * var(--u)); }
   .bilhete-servico p { font-size: calc(66 * var(--u)); }

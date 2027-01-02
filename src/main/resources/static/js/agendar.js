@@ -8,8 +8,8 @@ import {
 } from './interface.js';
 import { brilhar, carimbar, comMovimento, mudarValor, trocarPainel } from './movimento.js';
 import {
-  adicionaisDe, comMaiuscula, comMinuscula, combosDe, economiaDe, etapasDe, expediente, fazTudo, juntar, podemIrJuntos,
-  resumir, somar,
+  adicionaisDe, comMaiuscula, comMinuscula, combosDe, disponivelCom, economiaDe, etapasDe, expediente, fazTudo, juntar,
+  oQueNaoCombina, podemIrJuntos, resumir, somar,
 } from './regras.js';
 
 const ORDEM = ['servico', 'adicionais', 'barbeiro', 'data', 'horario', 'contato', 'confirmacao'];
@@ -38,14 +38,14 @@ let catalogo = { servicos: [], barbeiros: [] };
  * O `servico` é a escolha original. Com um `combo`, valem os serviços dele, e desmarcar volta ao original.
  * Em `adicionais`, uma lista vazia é "nenhum". Sem lista, a pessoa ainda não respondeu.
  * O `horario` guarda para quem e para quais serviços foi conferido. Se isso muda, é preciso conferir de novo.
+ * O `barbeiro` só sai ou muda quando a pessoa pede. Enquanto ele está aqui, as etapas só mostram o que ele faz.
+ * O `peloBarbeiro` é de quem veio de "Agendar com João": a etapa do barbeiro não aparece.
  */
 let escolha = {};
 let atual = null;
 // Quantas etapas do histórico vêm antes desta, para saber se a pessoa voltou ou avançou
 let posicao = 0;
 let trocouEm = 0; // o instante da última troca de etapa
-// Quem vem de "Agendar com João" já escolheu: a etapa do barbeiro não aparece, e só entra o que ele faz
-let veioComBarbeiro = false;
 // As escolhas de antes de "Mudar algo", para dar para desistir
 let antesDeMudar = null;
 // O que a próxima etapa precisa explicar assim que abrir
@@ -76,9 +76,12 @@ function comecar() {
     buscar: async () => {
       await buscarCatalogo();
       const data = dataExiste(params.get('data')) && params.get('data') >= hoje() ? params.get('data') : null;
-      escolha = { servico: pedido('servico', catalogo.servicos), barbeiro: pedido('barbeiro', catalogo.barbeiros), data };
-      veioComBarbeiro = Boolean(escolha.barbeiro) && history.state?.veioComBarbeiro !== false;
-      conferirBarbeiro();
+      const dele = pedido('barbeiro', catalogo.barbeiros);
+      escolha = { servico: pedido('servico', catalogo.servicos), barbeiro: dele, data };
+      escolha.peloBarbeiro = Boolean(dele) && history.state?.peloBarbeiro !== false;
+      if (params.get('barbeiro') && !dele) recados.geral = SAIU;
+      const ids = params.get('adicionais')?.split(',') ?? [];
+      manterOBarbeiro([escolha.servico, ...catalogo.servicos.filter(({ id }) => ids.includes(String(id)))].filter(Boolean));
       escolha.adicionais = lerAdicionais(params.get('adicionais'));
       const pedida = /^\d\d:\d\d$/.test(params.get('hora')) && params.get('hora');
       // Sem os adicionais no endereço, o horário vale para o serviço, e a etapa deles confere de novo se for preciso
@@ -110,11 +113,9 @@ function lerAdicionais(texto) {
 
 // ---------- O que foi escolhido ----------
 
-/** O que entra nas contas de combos e adicionais. */
-const disponivel = () => ({
-  servicos: catalogo.servicos,
-  barbeiros: veioComBarbeiro ? [escolha.barbeiro] : catalogo.barbeiros,
-});
+const quemFaz = (lista) => catalogo.barbeiros.filter((um) => fazTudo(um, lista));
+
+const disponivel = () => disponivelCom(escolha.barbeiro, catalogo);
 
 /** Com um combo, valem os serviços dele no lugar da escolha original. */
 const doEscolhido = ({ servico, combo } = escolha) => (combo ? [combo.servico, ...combo.adicionais] : [servico].filter(Boolean));
@@ -122,12 +123,11 @@ const doEscolhido = ({ servico, combo } = escolha) => (combo ? [combo.servico, .
 /** O principal primeiro, depois os adicionais. */
 const servicos = () => [...doEscolhido(), ...(escolha.adicionais ?? [])];
 
-const possiveis = (lista = servicos()) => disponivel().barbeiros.filter((um) => fazTudo(um, lista));
-
 /** Quem a pessoa escolheu ou, se só um faz tudo, ele mesmo. */
 function barbeiro() {
-  const quem = possiveis();
-  return quem.find(({ id }) => id === escolha.barbeiro?.id) ?? (quem.length === 1 ? quem[0] : null);
+  if (escolha.barbeiro) return escolha.barbeiro;
+  const quem = quemFaz(servicos());
+  return quem.length === 1 ? quem[0] : null;
 }
 
 const economia = () => (escolha.servico ? economiaDe(servicos()[0], disponivel()) : 0);
@@ -141,7 +141,7 @@ function etapas(servico = escolha.servico) {
   return etapasDe({
     temAdicionais: Boolean(servico) && temOQueOferecer(servico),
     // Sem ninguém para atender, a etapa aparece e explica
-    temBarbeiros: !veioComBarbeiro && possiveis(lista).length !== 1,
+    temBarbeiros: !escolha.peloBarbeiro && quemFaz(lista).length !== 1,
   });
 }
 
@@ -177,15 +177,20 @@ async function conferirHorario(pedida) {
   }
 }
 
-/** Se o barbeiro escolhido não faz todos os serviços, ele sai, e a próxima etapa diz por quê. */
-function conferirBarbeiro() {
-  const { barbeiro: escolhido } = escolha;
-  const naoFaz = escolhido ? servicos().filter((servico) => !fazTudo(escolhido, [servico])) : [];
-  if (!naoFaz.length) return;
-  Object.assign(escolha, { barbeiro: null, horario: null });
-  veioComBarbeiro = false;
-  const quemFica = barbeiro() ? ` Seu horário fica com ${barbeiro().nome}.` : '';
-  recados.geral = `${escolhido.nome} não faz ${naoFaz.map(({ nome }) => nome).join(' nem ')}.${quemFica}`;
+const SAIU = 'O barbeiro escolhido não está mais disponível.';
+
+/** Se algo pedido não combina com o barbeiro escolhido, é o serviço que sai, e a próxima etapa explica. */
+function manterOBarbeiro(pedidos) {
+  const ajuste = oQueNaoCombina(escolha.barbeiro, escolha.servico, pedidos);
+  if (!ajuste) return;
+  Object.assign(escolha, { servico: ajuste.servico, combo: null, adicionais: null, horario: null });
+  recados.geral = ajuste.recado;
+}
+
+/** O barbeiro só sai por aqui, porque foi a pessoa que pediu. */
+function verTodosOsServicos() {
+  Object.assign(escolha, { barbeiro: null, peloBarbeiro: false });
+  irPara('servico', 'replaceState');
 }
 
 // ---------- Etapas ----------
@@ -208,12 +213,12 @@ function irPara(etapa, historico = 'pushState') {
   const anterior = atual;
   const sentido = ORDEM.indexOf(etapa) < ORDEM.indexOf(anterior) ? -1 : 1;
   atual = etapa;
-  if (etapa === 'barbeiro') veioComBarbeiro = false; // quis ver os outros
+  if (etapa === 'barbeiro') escolha.peloBarbeiro = false; // quis ver os outros
   if (etapa === 'confirmacao') antesDeMudar = null;
   trocouEm = performance.now();
   const antes = historico === 'pushState' ? [...caminho(), anterior] : caminho();
   posicao = antes.length;
-  history[historico]({ etapa, antes, veioComBarbeiro }, '', endereco());
+  history[historico]({ etapa, antes, peloBarbeiro: Boolean(escolha.peloBarbeiro) }, '', endereco());
 
   calar();
   desenhar[etapa]();
@@ -270,7 +275,6 @@ pagina.addEventListener('click', (evento) => {
 
 /** Vai para a próxima pergunta sem resposta. Quem já tinha um horário fica com ele, se os serviços couberem. */
 async function seguir() {
-  conferirBarbeiro();
   const daqui = atual;
   if (escolha.horario && primeiraPendente() === 'horario') {
     // Sem resposta, o horário continua por conferir, e a etapa dele deixa tentar de novo
@@ -290,8 +294,8 @@ function endereco() {
   const [principal, ...adicionais] = servicos();
   if (principal) params.set('servico', principal.id);
   if (escolha.adicionais) params.set('adicionais', adicionais.map(({ id }) => id));
-  if (principal && barbeiro()) params.set('barbeiro', barbeiro().id);
-  else if (escolha.barbeiro) params.set('barbeiro', escolha.barbeiro.id);
+  // Só quem a pessoa escolheu. O único que faz tudo é achado de novo, sem prender a lista de serviços a ele.
+  if (escolha.barbeiro) params.set('barbeiro', escolha.barbeiro.id);
   if (escolha.data) params.set('data', escolha.data);
   if (escolha.horario) params.set('hora', hora(escolha.horario.inicio));
   return `${location.pathname}?${params}`.replace(/\?$/, '');
@@ -336,14 +340,18 @@ continuar.addEventListener('click', () => {
 async function renovar() {
   await buscarCatalogo();
   const agora = (lista, um) => lista.find(({ id }) => id === um?.id) ?? null;
-  const { servico, combo, adicionais, barbeiro: escolhido } = escolha;
+  const { servico, combo, adicionais, barbeiro: dele } = escolha;
   escolha.servico = agora(catalogo.servicos, servico);
-  escolha.barbeiro = agora(catalogo.barbeiros, escolhido);
-  veioComBarbeiro &&= Boolean(escolha.barbeiro);
+  escolha.barbeiro = agora(catalogo.barbeiros, dele);
+  if (dele && !escolha.barbeiro) {
+    escolha.peloBarbeiro = false;
+    recados.geral = SAIU;
+  }
   escolha.combo = (combo && escolha.servico && combosDe(escolha.servico, disponivel()).find(({ nome }) => nome === combo.nome)) || null;
   escolha.adicionais = adicionais?.map((um) => agora(catalogo.servicos, um)) ?? null;
   const mudou = !escolha.servico || Boolean(combo) !== Boolean(escolha.combo) || escolha.adicionais?.includes(null);
   if (mudou) Object.assign(escolha, { combo: null, adicionais: null });
+  manterOBarbeiro(servicos());
 }
 
 // ---------- Passo, bilhete e barra ----------
@@ -368,7 +376,7 @@ function passo() {
 /** Antes de escolher o serviço, o total só aparece se for o mesmo para qualquer um deles. */
 function quantasEtapas() {
   if (escolha.servico) return etapas().length;
-  const totais = new Set(catalogo.servicos.map((servico) => etapas(servico).length));
+  const totais = new Set(disponivel().servicos.map((servico) => etapas(servico).length));
   return totais.size === 1 && [...totais][0];
 }
 
@@ -400,7 +408,7 @@ function mostrarFicha() {
   selo.textContent = economia() ? `Economia\u00a0de ${preco(economia())}` : '';
 }
 
-const temOutroBarbeiro = () => catalogo.barbeiros.filter((um) => fazTudo(um, servicos())).length > 1;
+const temOutroBarbeiro = () => quemFaz(servicos()).length > 1;
 
 /** No celular, a barra traz o resumo, o total e o botão, em todas as etapas. No computador, só o botão, quando há o que continuar. */
 function mostrarBarra() {
@@ -455,11 +463,23 @@ const irParaCadastros = () => linkDaArea('Ir para Cadastros', '/cadastros.html')
 
 function mostrarServicos() {
   const alvo = conteudoDa('servico');
+  const lista = disponivel().servicos;
+  const nome = escolha.barbeiro?.nome;
+  const verTodos = (classe) => botao('Ver todos os serviços', verTodosOsServicos, classe);
   if (!catalogo.servicos.length) {
     mostrarConteudo(alvo, listaVazia('tesoura', 'Nenhum serviço disponível no momento.', irParaCadastros()));
     return;
   }
-  mostrarConteudo(alvo, criar('ul', { class: 'cartoes em-pares' }, catalogo.servicos.map((servico) => {
+  // Quem faz tudo já mostra a lista inteira, e o link não teria o que acrescentar
+  const temMais = lista.length > 0 && lista.length < catalogo.servicos.length;
+  explicar('servico', nome
+    ? criar('span', { class: 'com-quem' }, criar('b', {}, `Com ${nome}`), temMais && [' ', verTodos('voltar')])
+    : 'Escolha o serviço para começar.');
+  if (!lista.length) {
+    mostrarConteudo(alvo, listaVazia('jaleco', `${nome} não tem serviço disponível no momento.`, verTodos()));
+    return;
+  }
+  mostrarConteudo(alvo, criar('ul', { class: 'cartoes em-pares' }, lista.map((servico) => {
     const escolhido = servico.id === escolha.servico?.id;
     const elemento = cartao({
       fotos: [servico.desenho],
@@ -553,7 +573,7 @@ function mostrarAdicionais() {
       elemento.setAttribute('aria-pressed', String(marcado));
       elemento.parentElement.hidden = !oferecidos().includes(outro);
       // Só dá para marcar o que algum barbeiro faz junto com o resto
-      elemento.disabled = !marcado && !possiveis([...doEscolhido(), ...alternar(outro)]).length;
+      elemento.disabled = !marcado && !disponivel().barbeiros.some((um) => fazTudo(um, [...doEscolhido(), ...alternar(outro)]));
       mostrarSelo(elemento, elemento.disabled ? 'Nenhum barbeiro faz junto' : !combos.length && marcado && 'Escolhido');
     });
   };
@@ -604,7 +624,7 @@ const nomes = () => juntar(servicos().map(({ nome }) => nome));
 /** Serviço ou barbeiro que mudou no meio do caminho: antes de escolher de novo, busca o cadastro de agora. */
 const reabrir = (texto, etapa) => botao(texto, ({ target }) => ocupar(target, 'Abrindo…', async () => {
   await renovar().catch(() => {});
-  if (etapa === 'barbeiro') veioComBarbeiro = false;
+  if (etapa === 'barbeiro') escolha.peloBarbeiro = false;
   irPara(etapas().includes(etapa) ? etapa : primeiraPendente());
 }));
 const outroServico = () => reabrir('Escolher outro serviço', 'servico');
@@ -618,7 +638,7 @@ const refazerEscolha = ({ status }) =>
 /** Todos os pentes vão da mesma hora à mesma hora, para dar para comparar. */
 function mostrarBarbeiros() {
   const alvo = conteudoDa('barbeiro');
-  const quem = possiveis();
+  const quem = quemFaz(servicos());
   if (!quem.length) {
     mostrarConteudo(alvo, listaVazia('jaleco', `Nenhum barbeiro faz ${nomes()} no momento.`, outroServico(), reverAdicionais()));
     return;
@@ -831,6 +851,7 @@ function mostrarRevisao() {
     class: 'voltar',
     onclick: () => {
       antesDeMudar = { ...escolha };
+      escolha.barbeiro = barbeiro(); // o do bilhete continua, mesmo se a pessoa não precisou escolher
       irPara(etapa);
     },
   }, texto);
@@ -944,7 +965,6 @@ function mostrarPronto(agendado) {
 
   // O agendamento terminou: voltar no navegador começa outro, sem repetir este
   escolha = {};
-  veioComBarbeiro = false;
   semResposta = false;
   contato.reset();
   atual = 'pronto';

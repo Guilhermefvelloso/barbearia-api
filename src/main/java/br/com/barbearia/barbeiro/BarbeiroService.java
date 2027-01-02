@@ -25,18 +25,20 @@ public class BarbeiroService {
     }
 
     public List<BarbeiroResponse> listar(boolean ativo) {
-        return repository.findByAtivoOrderByNomeAsc(ativo).stream().map(BarbeiroResponse::de).toList();
+        List<Servico> combos = servicoService.encontrarCombos();
+        return repository.findByAtivoOrderByNomeAsc(ativo).stream()
+                .map(barbeiro -> BarbeiroResponse.de(barbeiro, combos)).toList();
     }
 
     public BarbeiroResponse buscar(Long id) {
-        return BarbeiroResponse.de(encontrar(id));
+        return responder(encontrar(id));
     }
 
     @Transactional
     public BarbeiroResponse cadastrar(BarbeiroRequest dados) {
         Barbeiro barbeiro = new Barbeiro(dados.nome().strip(), dados.inicioExpediente(), dados.fimExpediente(),
                 dados.dias(), servicosEscolhidos(dados));
-        return BarbeiroResponse.de(repository.save(barbeiro));
+        return responder(repository.save(barbeiro));
     }
 
     @Transactional
@@ -44,7 +46,7 @@ public class BarbeiroService {
         Barbeiro barbeiro = encontrarParaMudar(id);
         barbeiro.atualizar(dados.nome().strip(), dados.inicioExpediente(), dados.fimExpediente(), dados.dias(),
                 servicosEscolhidos(dados));
-        return BarbeiroResponse.de(barbeiro);
+        return responder(barbeiro);
     }
 
     /** Desativa em vez de apagar, para não perder o histórico de agendamentos. */
@@ -57,7 +59,7 @@ public class BarbeiroService {
     public BarbeiroResponse reativar(Long id) {
         Barbeiro barbeiro = encontrar(id);
         barbeiro.reativar();
-        return BarbeiroResponse.de(barbeiro);
+        return responder(barbeiro);
     }
 
     public Barbeiro encontrar(Long id) {
@@ -80,6 +82,10 @@ public class BarbeiroService {
     @Transactional
     public void travarTodos() {
         repository.buscarTodosParaMudar();
+    }
+
+    private BarbeiroResponse responder(Barbeiro barbeiro) {
+        return BarbeiroResponse.de(barbeiro, servicoService.encontrarCombos());
     }
 
     private static Barbeiro exigir(Optional<Barbeiro> barbeiro, Long id) {

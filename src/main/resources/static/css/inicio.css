@@ -133,6 +133,7 @@ main { --respiro: clamp(3.75rem, 8vw, 7.5rem); }
 }
 .placa > * { grid-area: 1 / 1; }
 .placa .foto { height: 100%; }
+.placa [data-foto="NEVOU"] img { object-position: 80% 78%; }
 .placa .icone { width: min(45%, 9rem); translate: 0 -2rem; }
 /* A luz que acompanha o mouse */
 .placa::before {
@@ -191,6 +192,8 @@ main { --respiro: clamp(3.75rem, 8vw, 7.5rem); }
 .barbeiro .botao::after { content: ""; position: absolute; inset: 0; }
 .barbeiro h3 { font: 400 var(--nome)/1 var(--letreiro); text-transform: uppercase; overflow-wrap: anywhere; }
 .barbeiro p { color: var(--camisa-suave); }
+.barbeiro .barbeiro-faz { color: var(--camisa); font-weight: 600; text-wrap: balance; }
+.sem-botao { visibility: hidden; }
 
 [data-quantos="varios"] .barbeiro-dados { --nome: clamp(3rem, 4.6vw, 4.4rem); grid-template-columns: minmax(13rem, 1.25fr) minmax(0, 3fr) auto; align-items: center; gap: 1rem clamp(1.5rem, 4vw, 4rem); }
 [data-quantos="varios"] .barbeiro + .barbeiro { border-top: 1px solid var(--risco); }

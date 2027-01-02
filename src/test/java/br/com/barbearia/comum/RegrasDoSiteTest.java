@@ -65,16 +65,41 @@ class RegrasDoSiteTest {
         assertThat(resposta.texto().lines()).containsExactlyElementsOf(recusados).isNotEmpty();
     }
 
+    /** Cadastros mostra o combo como incluído antes de enviar. O servidor precisa decidir igual para cada conjunto. */
+    @Test
+    void oSiteEOServidorConcordamSobreQuemFazOCombo() throws IOException, InterruptedException {
+        Servico combo = new Servico("Corte e barba", 45, BigDecimal.TEN, Desenho.CORTE_E_BARBA);
+        List<Desenho> outros = Arrays.stream(Desenho.values()).filter(um -> um != Desenho.CORTE_E_BARBA).toList();
+        StringBuilder noServidor = new StringBuilder();
+        for (int escolhidos = 0; escolhidos < 1 << outros.size(); escolhidos++) {
+            int marcados = escolhidos;
+            Set<Servico> servicos = outros.stream().filter(um -> (marcados >> outros.indexOf(um) & 1) == 1)
+                    .map(um -> new Servico(um.name(), 30, BigDecimal.TEN, um)).collect(Collectors.toSet());
+            noServidor.append(new Barbeiro("Carlos", LocalTime.of(9, 0), LocalTime.of(18, 0),
+                    EnumSet.allOf(DiaDaSemana.class), servicos).faz(combo) ? "1" : "0");
+        }
+
+        Resposta resposta = rodar("--input-type=module", "--eval", """
+                const { fazOsDois } = await import('%s');
+                const outros = [%s];
+                console.log(Array.from({ length: 1 << outros.length }, (_, marcados) =>
+                  Number(fazOsDois(outros.filter((_, i) => marcados >> i & 1).map((desenho) => ({ desenho }))))).join(''));
+                """.formatted(REGRAS, outros.stream().map(um -> "'" + um + "'").collect(Collectors.joining(","))));
+
+        assertThat(noServidor.toString()).contains("0", "1");
+        assertThat(resposta.texto().strip()).isEqualTo(noServidor.toString());
+    }
+
     /** Em centavos: abaixo, igual e acima de um corte de R$ 30,10 mais uma barba de R$ 15,20. */
     @ParameterizedTest
     @CsvSource({"40.00, true", "45.29, true", "45.30, true", "45.31, true", "45.29, false"})
-    void oSiteEOServidorConcordamSobreQuandoHaCombo(String preco, boolean fazOCombo)
+    void oSiteEOServidorConcordamSobreQuandoHaCombo(String preco, boolean marcouOCombo)
             throws IOException, InterruptedException {
         Servico corte = new Servico("Corte", 30, new BigDecimal("30.10"), Desenho.CORTE);
         Servico barba = new Servico("Barba", 20, new BigDecimal("15.20"), Desenho.BARBA);
         Servico combo = new Servico("Corte e barba", 45, new BigDecimal(preco), Desenho.CORTE_E_BARBA);
         Barbeiro barbeiro = new Barbeiro("Carlos", LocalTime.of(9, 0), LocalTime.of(18, 0),
-                EnumSet.allOf(DiaDaSemana.class), fazOCombo ? Set.of(corte, barba, combo) : Set.of(corte, barba));
+                EnumSet.allOf(DiaDaSemana.class), marcouOCombo ? Set.of(corte, barba, combo) : Set.of(corte, barba));
 
         Resposta resposta = rodar("--input-type=module", "--eval", """
                 const { podemIrJuntos } = await import('%s');
@@ -83,11 +108,11 @@ class RegrasDoSiteTest {
                   { id: 2, desenho: 'BARBA', preco: 15.20 },
                   { id: 3, desenho: 'CORTE_E_BARBA', preco: %s },
                 ];
-                const barbeiros = [{ servicos: %s ? [corte, barba, combo] : [corte, barba] }];
+                const barbeiros = [{ servicos: %s ? [corte, barba, combo] : [corte, barba] }]; // como vem da API
                 console.log(podemIrJuntos(corte, barba, { servicos: [corte, barba, combo], barbeiros }));
-                """.formatted(REGRAS, preco, fazOCombo));
+                """.formatted(REGRAS, preco, barbeiro.faz(combo)));
 
-        boolean oServidorAceita = barbeiro.comboPorMenosDe(corte.getPreco().add(barba.getPreco())).isEmpty();
+        boolean oServidorAceita = barbeiro.comboPorMenosDe(corte.getPreco().add(barba.getPreco()), List.of(combo)).isEmpty();
         assertThat(resposta.texto().strip()).isEqualTo(String.valueOf(oServidorAceita));
     }
 

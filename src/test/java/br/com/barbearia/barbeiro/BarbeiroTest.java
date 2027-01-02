@@ -25,6 +25,7 @@ class BarbeiroTest {
 
     private final Servico corte = new Servico("Corte", 30, new BigDecimal("45.00"), Desenho.CORTE);
     private final Servico barba = new Servico("Barba", 20, new BigDecimal("30.00"), Desenho.BARBA);
+    private final Servico combo = new Servico("Combo", 40, new BigDecimal("70.00"), Desenho.CORTE_E_BARBA);
     private final Servico luzes = new Servico("Luzes", 90, new BigDecimal("150.00"), Desenho.LUZES);
 
     @Test
@@ -50,6 +51,46 @@ class BarbeiroTest {
 
         assertThat(carlos.faz(corte)).isTrue();
         assertThat(carlos.faz(luzes)).isFalse();
+    }
+
+    /** Vale o tipo do serviço, e não o nome. */
+    @Test
+    void quemFazCorteEBarbaTambemFazOsDoisJuntos() {
+        Barbeiro carlos = new Barbeiro("Carlos", NOVE, DEZOITO, SEGUNDA_A_SABADO, Set.of(corte, barba));
+
+        assertThat(carlos.faz(combo)).isTrue();
+        assertThat(carlos.inclui(combo)).isTrue();
+        assertThat(carlos.getServicos()).as("o cadastro não muda").containsExactlyInAnyOrder(corte, barba);
+
+        combo.atualizar("Corte e barba", 40, new BigDecimal("70.00"), Desenho.GENERICO);
+        assertThat(carlos.faz(combo)).isFalse();
+    }
+
+    @Test
+    void quemFazSoUmDosDoisNaoFazOCombo() {
+        for (Servico sozinho : Set.of(corte, barba, luzes)) {
+            assertThat(new Barbeiro("Carlos", NOVE, DEZOITO, SEGUNDA_A_SABADO, Set.of(sozinho)).faz(combo)).isFalse();
+        }
+    }
+
+    @Test
+    void oComboSoVemIncluidoComOsTresAtivos() {
+        Barbeiro carlos = new Barbeiro("Carlos", NOVE, DEZOITO, SEGUNDA_A_SABADO, Set.of(corte, barba));
+
+        for (Servico um : Set.of(corte, barba, combo)) {
+            um.desativar();
+            assertThat(carlos.faz(combo)).as("com %s desativado", um.getNome()).isFalse();
+            um.reativar();
+        }
+        assertThat(carlos.faz(combo)).isTrue();
+    }
+
+    @Test
+    void oQueEstaMarcadoNoCadastroNaoContaComoIncluido() {
+        Barbeiro carlos = new Barbeiro("Carlos", NOVE, DEZOITO, SEGUNDA_A_SABADO, Set.of(corte, barba, combo));
+
+        assertThat(carlos.faz(combo)).isTrue();
+        assertThat(carlos.inclui(combo)).isFalse();
     }
 
     /** De segunda, 11/01/2027, a domingo. */

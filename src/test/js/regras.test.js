@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  adicionaisDe, combinam, combosDe, DENTE, diasPorExtenso, economiaDe, etapasDe, expediente, intervaloDoPente, juntar,
-  linhaInteira, paredeDeFotos, podemIrJuntos, resumir, somar, usaODente,
+  adicionaisDe, combinam, combosDe, DENTE, diasPorExtenso, disponivelCom, economiaDe, etapasDe, expediente, fazOsDois,
+  intervaloDoPente, juntar, linhaInteira, oQueFaz, oQueNaoCombina, paredeDeFotos, podemIrJuntos, resumir, somar, usaODente,
 } from '../../main/resources/static/js/regras.js';
 
 const servico = (id, nome, desenho, preco) => ({ id, nome, desenho, preco });
@@ -134,6 +134,59 @@ test('só há combo se um barbeiro fizer todos os serviços dele', () => {
   assert.deepEqual(cartoes(corte, com(semCombo, semBarba)), []);
   assert.deepEqual(cartoes(corte, com(semCombo, completo)), [DOIS, COMPLETO]);
   assert.deepEqual(nomes(adicionaisDe(corte, com(semCombo, completo))), ['Sobrancelha', 'Hidratação']);
+});
+
+// Como a API manda: quem faz corte e faz barba já vem com "Corte e barba" na lista
+const ryan = barbeiro('Ryan', barba, corte, { ...corteEBarba, incluido: true });
+const soCorte = barbeiro('João', corte);
+const soNevou = barbeiro('Bia', nevou);
+const fazTodos = barbeiro('Guilherme', ...TODOS);
+const EQUIPE = catalogo(TODOS, [fazTodos, ryan, soCorte, soNevou]);
+
+test('quem entra por um barbeiro só vê o que ele faz, também nos combos e adicionais', () => {
+  const com = (quem) => disponivelCom(quem, EQUIPE);
+  assert.deepEqual(nomes(com(ryan).servicos), ['Corte', 'Barba', 'Corte e barba']);
+  [corte, barba].forEach((escolhido) => {
+    assert.deepEqual(cartoes(escolhido, com(ryan)), [DOIS], 'sem o completo, porque ele não faz sobrancelha');
+    assert.deepEqual(adicionaisDe(escolhido, com(ryan)), []);
+  });
+  assert.deepEqual(adicionaisDe(corteEBarba, com(ryan)), []);
+
+  [[soCorte, corte], [soNevou, nevou]].forEach(([quem, unico]) => {
+    assert.deepEqual(com(quem).servicos, [unico]);
+    assert.deepEqual(combosDe(unico, com(quem)), []);
+    assert.deepEqual(adicionaisDe(unico, com(quem)), []);
+  });
+
+  assert.deepEqual(com(fazTodos).servicos, TODOS);
+  assert.deepEqual(cartoes(corte, com(fazTodos)), [DOIS, COMPLETO]);
+  assert.equal(disponivelCom(null, EQUIPE), EQUIPE);
+});
+
+test('um link que não combina mantém o barbeiro e explica em uma frase', () => {
+  assert.deepEqual(oQueNaoCombina(ryan, nevou, [nevou]),
+    { servico: null, recado: 'Ryan não faz Nevou, mas você pode escolher um destes serviços.' });
+  assert.deepEqual(oQueNaoCombina(ryan, nevou, [nevou, sobrancelha]).recado,
+    'Ryan não faz Nevou nem Sobrancelha, mas você pode escolher um destes serviços.');
+  assert.deepEqual(oQueNaoCombina(ryan, corte, [corte, sobrancelha]), { servico: corte, recado: 'Ryan não faz Sobrancelha.' });
+  assert.deepEqual(oQueNaoCombina(barbeiro('Léo'), corte, [corte]), { servico: null, recado: 'Léo não faz Corte.' });
+  assert.equal(oQueNaoCombina(ryan, corteEBarba, [corteEBarba]), null);
+  assert.equal(oQueNaoCombina(null, nevou, [nevou]), null);
+});
+
+test('diz de forma curta o que cada barbeiro faz', () => {
+  assert.equal(oQueFaz(ryan, TODOS), 'Barba e Corte');
+  assert.equal(oQueFaz(soCorte, TODOS), 'Corte');
+  assert.equal(oQueFaz(soNevou, TODOS), 'Nevou');
+  assert.equal(oQueFaz(fazTodos, TODOS), 'Todos os serviços');
+  assert.equal(oQueFaz(barbeiro('Rafael', corteEBarba, sobrancelha), TODOS), 'Corte e barba e Sobrancelha');
+  assert.equal(oQueFaz(barbeiro('Léo'), TODOS), '');
+});
+
+test('faz o combo quem faz corte e faz barba, pelo tipo', () => {
+  assert.equal(fazOsDois([corte, barba]), true);
+  assert.equal(fazOsDois([servico(8, 'Navalhado', 'CORTE', 20), servico(9, 'Toalha quente', 'BARBA', 20)]), true);
+  [[corte], [barba], [corte, nevou], [corteEBarba], []].forEach((lista) => assert.equal(fazOsDois(lista), false));
 });
 
 test('com vários no cadastro, vale o combo mais barato e a menor economia', () => {

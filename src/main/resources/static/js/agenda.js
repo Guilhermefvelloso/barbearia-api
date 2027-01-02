@@ -224,7 +224,7 @@ function agendaVazia({ total, primeiro: proximo }) {
         `Há ${total} ${total === 1 ? 'agendamento' : 'agendamentos'}${comQuem} nos próximos 30 dias, ${total === 1 ? '' : 'o primeiro '}${diaEHora(proximo.inicio)}.`),
       botao(total === 1 ? 'Ver o agendamento' : 'Ver o primeiro', () => irPara(proximo, barbeiroId), 'botao'),
     ] : []),
-    ultimo >= hoje() && (escolhido || !barbeiroId) && link('Agendar horário', `/agendar.html?${new URLSearchParams({
+    ultimo >= hoje() && (escolhido?.servicos.length || !barbeiroId) && link('Agendar horário', `/agendar.html?${new URLSearchParams({
       ...(escolhido && { barbeiro: escolhido.id }),
       ...(periodo !== 'semana' && { data: primeiro }),
     })}`));

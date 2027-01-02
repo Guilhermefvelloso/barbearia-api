@@ -50,6 +50,11 @@ public class ServicoService {
         return ServicoResponse.de(servico);
     }
 
+    /** Os serviços de corte e barba em oferta. Quem faz os dois separados também faz estes. */
+    public List<Servico> encontrarCombos() {
+        return repository.findByDesenhoAndAtivoTrue(Desenho.CORTE_E_BARBA);
+    }
+
     public Servico encontrar(Long id) {
         return repository.findById(id)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Serviço %d não encontrado.".formatted(id)));

@@ -2,7 +2,7 @@ import { api } from './api.js';
 import { foto } from './desenhos.js';
 import { aoVoltar, carregar, criar, emMinutos, emTrechos, linkDaArea, listaVazia, mostrarConteudo, pente, preco } from './interface.js';
 import { brilhar, comMovimento, gsap, ScrollTrigger } from './movimento.js';
-import { expediente, linhaInteira, paredeDeFotos } from './regras.js';
+import { expediente, linhaInteira, oQueFaz, paredeDeFotos } from './regras.js';
 
 const raiz = document.documentElement;
 const achar = (seletor) => document.querySelector(seletor);
@@ -17,6 +17,11 @@ const mostrados = new Map();
 // No celular, a barra com o botão de agendar aparece quando nenhum destes está na tela
 const jaTemBotao = vigiarOBotao();
 
+// As duas seções precisam dos serviços. Quem pede ao mesmo tempo recebe a mesma resposta.
+let pedidoDosServicos = null;
+const buscarServicos = () => (pedidoDosServicos ??= api.servicos().finally(() => { pedidoDosServicos = null; }));
+const buscarBarbeiros = () => Promise.all([api.barbeiros(), buscarServicos()]);
+
 prepararTopo();
 prepararAbertura();
 mostrarServicos();
@@ -25,8 +30,8 @@ prepararFecho();
 prepararFilme();
 
 aoVoltar(() => {
-  conferir(api.servicos, mostrarServicos);
-  conferir(api.barbeiros, mostrarBarbeiros);
+  conferir(buscarServicos, mostrarServicos);
+  conferir(buscarBarbeiros, mostrarBarbeiros);
 });
 
 // Quando chega conteúdo e a página muda de altura, os gatilhos da rolagem são recalculados
@@ -149,7 +154,7 @@ function mostrarServicos() {
   carregar(alvo, {
     texto: 'Carregando os serviços…',
     falha: 'Não deu para mostrar os serviços.',
-    buscar: api.servicos,
+    buscar: buscarServicos,
     mostrar(servicos) {
       mostrados.set(mostrarServicos, JSON.stringify(servicos));
       achar('[data-convite]').hidden = !servicos.length;
@@ -244,9 +249,9 @@ function mostrarBarbeiros() {
   carregar(alvo, {
     texto: 'Carregando os barbeiros…',
     falha: 'Não deu para mostrar os barbeiros.',
-    buscar: api.barbeiros,
-    mostrar(barbeiros) {
-      mostrados.set(mostrarBarbeiros, JSON.stringify(barbeiros));
+    buscar: buscarBarbeiros,
+    mostrar([barbeiros, servicos]) {
+      mostrados.set(mostrarBarbeiros, JSON.stringify([barbeiros, servicos]));
       const quantos = ['nenhum', 'um', 'dois'][barbeiros.length] ?? 'varios';
       alvo.parentElement.dataset.quantos = quantos;
       alvo.before(topo);
@@ -260,9 +265,10 @@ function mostrarBarbeiros() {
       // Todos no mesmo eixo de horas, para dar para comparar
       const inicio = Math.min(...barbeiros.map((barbeiro) => emMinutos(barbeiro.inicioExpediente)));
       const fim = Math.max(...barbeiros.map((barbeiro) => emMinutos(barbeiro.fimExpediente)));
-      const lista = criar('ul', {}, barbeiros.map((barbeiro) => cartaoDoBarbeiro(barbeiro, inicio, fim, quantos)));
+      const lista = criar('ul', {}, barbeiros.map((barbeiro) => cartaoDoBarbeiro(barbeiro, { servicos, inicio, fim, quantos })));
       mostrarConteudo(alvo, quantos === 'um' ? comFoto(topo, lista) : quantos === 'dois' ? lista : criar('div', { class: 'papel' }, lista));
-      if (quantos === 'um') jaTemBotao.observe(lista.querySelector('.botao'));
+      const botao = quantos === 'um' && lista.querySelector('.botao');
+      if (botao) jaTemBotao.observe(botao);
       animarPentes(alvo.querySelectorAll('.barbeiro'));
     },
   });
@@ -275,7 +281,7 @@ const comFoto = (topo, lista) => criar('div', { class: 'barbeiro-unico papel' },
     topo),
   lista);
 
-function cartaoDoBarbeiro(barbeiro, inicio, fim, quantos) {
+function cartaoDoBarbeiro(barbeiro, { servicos, inicio, fim, quantos }) {
   const { id, nome } = barbeiro;
   const quando = expediente(barbeiro);
   const entra = emMinutos(barbeiro.inicioExpediente);
@@ -283,13 +289,18 @@ function cartaoDoBarbeiro(barbeiro, inicio, fim, quantos) {
   const sozinho = quantos === 'um';
   return criar('li', { class: `barbeiro ${quantos === 'dois' ? 'papel' : ''}`.trim() },
     criar('div', { class: 'barbeiro-dados', style: `--letras: ${maiorPalavra(nome)}` },
-      criar('div', {}, criar('h3', {}, nome), criar('p', {}, emTrechos(quando))),
+      criar('div', {},
+        criar('h3', {}, nome),
+        criar('p', { class: 'barbeiro-faz' }, oQueFaz(barbeiro, servicos) || 'Sem serviços no momento'),
+        criar('p', {}, emTrechos(quando))),
       pente({ inicio, fim, ativo: (minuto) => minuto >= entra && minuto <= sai, descricao: `Expediente: ${quando}` }),
-      criar('a', {
+      // Sem nenhum serviço ativo, não há o que agendar. Na lista, o lugar do botão fica vazio, para os pentes se alinharem.
+      barbeiro.servicos.length > 0 ? criar('a', {
         class: sozinho ? 'botao botao-grande' : 'botao botao-contorno',
         href: `/agendar.html?barbeiro=${id}`,
         'aria-label': `Agendar com ${nome}`,
-      }, sozinho ? `Agendar com ${nome.split(' ')[0]}` : 'Agendar')));
+      }, sozinho ? `Agendar com ${nome.split(' ')[0]}` : 'Agendar')
+        : quantos === 'varios' && criar('span', { class: 'botao botao-contorno sem-botao', 'aria-hidden': 'true' }, 'Agendar')));
 }
 
 function animarPentes(linhas) {

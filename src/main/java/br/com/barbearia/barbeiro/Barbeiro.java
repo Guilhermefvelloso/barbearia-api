@@ -3,6 +3,7 @@ package br.com.barbearia.barbeiro;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -85,14 +86,25 @@ public class Barbeiro {
         this.servicos.addAll(servicos);
     }
 
+    /** O que está marcado no cadastro e o que vem incluído. */
     public boolean faz(Servico servico) {
-        return servicos.contains(servico);
+        return servicos.contains(servico) || inclui(servico);
     }
 
-    /** O serviço de corte e barba que ele faz por menos do que esse valor, se houver. */
-    public Optional<Servico> comboPorMenosDe(BigDecimal separados) {
-        return servicos.stream()
-                .filter(servico -> servico.isAtivo() && servico.getDesenho() == Desenho.CORTE_E_BARBA)
+    /** Quem faz corte e faz barba também faz os dois juntos, mesmo sem essa opção marcada. */
+    public boolean inclui(Servico servico) {
+        return servico.isAtivo() && servico.getDesenho() == Desenho.CORTE_E_BARBA && !servicos.contains(servico)
+                && temAtivoDoTipo(Desenho.CORTE) && temAtivoDoTipo(Desenho.BARBA);
+    }
+
+    private boolean temAtivoDoTipo(Desenho desenho) {
+        return servicos.stream().anyMatch(servico -> servico.isAtivo() && servico.getDesenho() == desenho);
+    }
+
+    /** Entre os serviços de corte e barba em oferta, o mais barato que ele faz por menos do que esse valor. */
+    public Optional<Servico> comboPorMenosDe(BigDecimal separados, Collection<Servico> combos) {
+        return combos.stream()
+                .filter(combo -> combo.isAtivo() && combo.getDesenho() == Desenho.CORTE_E_BARBA && faz(combo))
                 .filter(combo -> combo.getPreco().compareTo(separados) < 0)
                 .min(Comparator.comparing(Servico::getPreco));
     }

@@ -290,9 +290,15 @@ public class AgendamentoService {
 
     /** Se o barbeiro faz o combo e ele sai mais barato, vale o combo. O site faz a mesma conta (regras.js). */
     private void recusarCorteEBarbaSeparados(Barbeiro barbeiro, List<Servico> servicos) {
-        for (Servico corte : doTipo(Desenho.CORTE, servicos)) {
-            for (Servico barba : doTipo(Desenho.BARBA, servicos)) {
-                barbeiro.comboPorMenosDe(corte.getPreco().add(barba.getPreco())).ifPresent(combo -> {
+        List<Servico> cortes = doTipo(Desenho.CORTE, servicos);
+        List<Servico> barbas = doTipo(Desenho.BARBA, servicos);
+        if (cortes.isEmpty() || barbas.isEmpty()) {
+            return;
+        }
+        List<Servico> combos = servicoService.encontrarCombos();
+        for (Servico corte : cortes) {
+            for (Servico barba : barbas) {
+                barbeiro.comboPorMenosDe(corte.getPreco().add(barba.getPreco()), combos).ifPresent(combo -> {
                     throw new RegraNegocioException("%s e %s juntos têm combo, que sai mais barato. Escolha %s."
                             .formatted(corte.getNome(), barba.getNome(), combo.getNome()));
                 });

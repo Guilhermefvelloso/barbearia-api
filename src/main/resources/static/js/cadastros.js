@@ -6,7 +6,7 @@ import {
   guardarFormulario, listaVazia, mostrarErros, mostrarEstado, ocupar, preco, retirar,
 } from './interface.js';
 import { atualizarLinhas, fechar, substituir, trocarLinha } from './movimento.js';
-import { comMaiuscula, DIAS_DA_SEMANA, expediente, fazTudo, juntar } from './regras.js';
+import { comMaiuscula, DIAS_DA_SEMANA, expediente, fazOsDois, fazTudo, juntar } from './regras.js';
 
 // Como os barbeiros que já estavam cadastrados quando os dias passaram a existir
 const DIAS_DE_COSTUME = DIAS_DA_SEMANA.map(([dia]) => dia).filter((dia) => dia !== 'DOMINGO');
@@ -28,7 +28,7 @@ const cadastros = [
       emTrechos(expediente(barbeiro)),
     ],
     extra: (barbeiro) => (barbeiro.servicos.length
-      ? criar('p', {}, `Faz ${fazTudo(barbeiro, dados.servicos) ? 'todos os serviços' : juntar(barbeiro.servicos.map(({ nome }) => nome))}`)
+      ? criar('p', {}, `Faz ${descreverServicos(barbeiro)}`)
       : alerta('Não faz nenhum serviço ativo, então não aparece em Agendar.')),
     ler: (campos) => ({
       nome: campos.get('nome').trim(),
@@ -50,7 +50,7 @@ const cadastros = [
       campos.fimExpediente.value = barbeiro.fimExpediente;
     },
     aoPreparar: prepararDias,
-    aoMostrar: (formulario, barbeiro) => mostrarServicosParaMarcar(formulario, barbeiro?.servicos.map(({ id }) => id)),
+    aoMostrar: (formulario, barbeiro) => mostrarServicosParaMarcar(formulario, barbeiro?.servicos.filter(({ incluido }) => !incluido).map(({ id }) => id)),
     carregando: 'Carregando os barbeiros…',
     falha: 'Não deu para mostrar os barbeiros.',
     vazia: ['jaleco', 'Nenhum barbeiro cadastrado. Adicione o primeiro para começar a receber agendamentos.'],
@@ -115,6 +115,14 @@ function listar({ mostrarEspera = false } = {}) {
   }));
   // Mudar os dias de um barbeiro pode deixar alguém marcado num dia em que ele não atende mais
   tudo.then(({ barbeiros }) => mostrarFechamento(barbeiros), () => {});
+}
+
+/** "todos os serviços" ou "Barba e Corte, com Corte e barba incluído" */
+function descreverServicos(barbeiro) {
+  if (fazTudo(barbeiro, dados.servicos)) return 'todos os serviços';
+  const nomes = (incluidos) => barbeiro.servicos.filter(({ incluido }) => incluido === incluidos).map(({ nome }) => nome);
+  const [marcados, incluidos] = [nomes(false), nomes(true)];
+  return juntar(marcados) + (incluidos.length ? `, com ${juntar(incluidos)} ${incluidos.length > 1 ? 'incluídos' : 'incluído'}` : '');
 }
 
 const alguemFaz = (servicoId) => dados.barbeiros.some(({ servicos }) => servicos.some(({ id }) => id === servicoId));
@@ -356,11 +364,51 @@ function mostrarServicosParaMarcar(formulario, marcados) {
       }));
     return;
   }
-  alvo.replaceChildren(...dados.servicos.map(({ id, nome, desenho }) => {
+  const opcoes = dados.servicos.map((servico) => {
+    const { id, nome, desenho } = servico;
     const marca = criar('input', { type: 'checkbox', name: 'servicoIds', value: id });
     marca.checked = ids.includes(id);
-    return criar('label', { class: 'opcao com-icone', 'data-mexe': true }, marca, criar('i', { class: 'caixinha' }), icone(desenho), criar('span', {}, nome));
+    const nota = criar('small', { hidden: true }, 'Incluído');
+    return {
+      servico,
+      marca,
+      nota,
+      propria: marca.checked,
+      elemento: criar('label', { class: 'opcao com-icone', 'data-mexe': true }, marca, criar('i', { class: 'caixinha' }), icone(desenho), criar('span', {}, nome, nota)),
+    };
+  });
+  alvo.replaceChildren(...opcoes.map(({ elemento }) => elemento));
+  incluirOCombo(formulario, opcoes);
+}
+
+/**
+ * Com Corte e Barba marcados, "Corte e barba" aparece marcado e travado, porque já vem incluído. Ele não vai no envio:
+ * só vai o que a pessoa marcou (a `propria`), e é isso que volta se ela desmarcar um dos dois.
+ */
+function incluirOCombo(formulario, opcoes) {
+  const combos = opcoes.filter(({ servico }) => servico.desenho === 'CORTE_E_BARBA');
+  const pintar = () => {
+    const incluido = fazOsDois(opcoes.filter(({ marca }) => marca.checked).map(({ servico }) => servico));
+    combos.forEach((combo) => {
+      combo.marca.checked = incluido || combo.propria;
+      combo.marca.name = incluido && !combo.propria ? '' : 'servicoIds';
+      combo.marca.setAttribute('aria-disabled', String(incluido));
+      combo.nota.hidden = !incluido;
+    });
+  };
+  opcoes.forEach((opcao) => {
+    opcao.marca.addEventListener('click', (evento) => opcao.marca.getAttribute('aria-disabled') === 'true' && evento.preventDefault());
+    opcao.marca.addEventListener('change', () => {
+      opcao.propria = opcao.marca.checked;
+      pintar();
+    });
+  });
+  // O "reset" avisa antes de limpar os campos
+  formulario.addEventListener('reset', () => setTimeout(() => {
+    opcoes.forEach((opcao) => { opcao.propria = false; });
+    pintar();
   }));
+  pintar();
 }
 
 // ---------- Desenho do serviço ----------

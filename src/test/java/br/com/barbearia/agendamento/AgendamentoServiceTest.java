@@ -54,6 +54,8 @@ class AgendamentoServiceTest {
     private static final LocalDate HOJE = LocalDate.of(2027, 1, 14);
     private static final LocalDateTime AMANHA_AS_10 = LocalDateTime.of(2027, 1, 15, 10, 0);
 
+    private static final String TEM_COMBO = "Corte e Barba juntos têm combo, que sai mais barato. Escolha Combo.";
+
     private final AgendamentoRepository repository = mock(AgendamentoRepository.class);
     private final ClienteService clienteService = mock(ClienteService.class);
     private final BarbeiroService barbeiroService = mock(BarbeiroService.class);
@@ -284,17 +286,45 @@ class AgendamentoServiceTest {
     @ParameterizedTest
     @CsvSource({"1, 2", "2, 1", "1, 2 & 7", "7, 1 & 2"})
     void comOComboDisponivelCorteEBarbaNaoVaoSeparados(long servicoId, String adicionalIds) {
+        oferecerOCombo();
         usarServicos(corte, barba, combo, sobrancelha);
 
-        assertRecusadoEmTudo(servicoId, ids(adicionalIds),
-                "Corte e Barba juntos têm combo, que sai mais barato. Escolha Combo.");
+        assertRecusadoEmTudo(servicoId, ids(adicionalIds), TEM_COMBO);
+    }
+
+    /** Mesmo sem essa opção marcada no cadastro dele. */
+    @Test
+    void quemFazCorteEBarbaTambemFazOCombo() {
+        oferecerOCombo();
+        usarServicos(corte, barba);
+
+        assertRecusadoEmTudo(1L, Set.of(2L), TEM_COMBO);
+        assertRecusadoEmTudo(4L, Set.of(7L), "Carlos não faz Sobrancelha.");
+        assertThat(service.listarHorariosLivres(1L, HOJE.plusDays(1), 4L, Set.of())).isNotEmpty();
+        assertThat(service.listarDiasLivres(1L, HOJE, HOJE.plusDays(1), 4L, Set.of())).contains(HOJE.plusDays(1));
+        assertThat(agendarCom(4L)).isEqualTo("2027-01-15T10:40");
+    }
+
+    @Test
+    void semCorteOuSemBarbaNaoHaCombo() {
+        oferecerOCombo();
+
+        usarServicos(corte);
+        assertRecusadoEmTudo(4L, Set.of(), "Carlos não faz Combo.");
+        usarServicos(barba);
+        assertRecusadoEmTudo(4L, Set.of(), "Carlos não faz Combo.");
+        usarServicos(nevou);
+        assertRecusadoEmTudo(4L, Set.of(), "Carlos não faz Combo.");
+        usarServicos(corte, barba);
+        combo.desativar();
+        assertRecusadoEmTudo(4L, Set.of(), "O serviço Combo está desativado.");
     }
 
     @Test
     void semOComboCorteEBarbaVoltamAIrSeparados() {
-        assertThat(agendarCom(1L, 2L)).as("o barbeiro não faz o combo").isEqualTo("2027-01-15T10:50");
+        assertThat(agendarCom(1L, 2L)).as("não há combo no cadastro").isEqualTo("2027-01-15T10:50");
 
-        usarServicos(corte, barba, combo);
+        oferecerOCombo();
         combo.atualizar("Combo", 40, new BigDecimal("75.00"), Desenho.CORTE_E_BARBA);
         assertThat(agendarCom(1L, 2L)).as("o combo custa o mesmo").isEqualTo("2027-01-15T10:50");
 
@@ -489,6 +519,10 @@ class AgendamentoServiceTest {
         Barbeiro atual = barbeiroService.encontrar(1L);
         usar(new Barbeiro("Carlos", atual.getInicioExpediente(), atual.getFimExpediente(), atual.getDias(),
                 Set.of(servicos)));
+    }
+
+    private void oferecerOCombo() {
+        when(servicoService.encontrarCombos()).thenReturn(List.of(combo));
     }
 
     private void usar(Barbeiro barbeiro) {

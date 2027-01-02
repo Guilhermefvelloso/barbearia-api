@@ -18,6 +18,38 @@ export const combinam = (um, outro) =>
 export const fazTudo = (barbeiro, servicos) =>
   servicos.every(({ id }) => barbeiro.servicos.some((servico) => servico.id === id));
 
+/**
+ * Quem faz corte e faz barba também faz os dois juntos, mesmo sem marcar. O servidor já manda este serviço na lista do
+ * barbeiro (Barbeiro.java). Aqui, a regra serve para o formulário de Cadastros, que ainda não foi enviado.
+ */
+export const fazOsDois = (servicos) =>
+  INCLUI.CORTE_E_BARBA.every((desenho) => servicos.some((servico) => servico.desenho === desenho));
+
+/** "Barba e Corte" ou "Todos os serviços". Para quem faz os dois, o de corte e barba não precisa aparecer. */
+export function oQueFaz(barbeiro, catalogo) {
+  const { servicos } = barbeiro;
+  if (servicos.length && fazTudo(barbeiro, catalogo)) return 'Todos os serviços';
+  const semRepetir = servicos.filter(({ desenho }) => desenho !== 'CORTE_E_BARBA' || !fazOsDois(servicos));
+  return juntar(semRepetir.map(({ nome }) => nome));
+}
+
+/** O que dá para escolher. Com um barbeiro escolhido, só entra o que ele faz, também nos combos e adicionais. */
+export const disponivelCom = (barbeiro, catalogo) => (barbeiro
+  ? { servicos: catalogo.servicos.filter((servico) => fazTudo(barbeiro, [servico])), barbeiros: [barbeiro] }
+  : catalogo);
+
+/**
+ * Um link pode pedir o que o barbeiro não faz, e o cadastro pode mudar no meio do caminho. O barbeiro sempre fica:
+ * sobra o `servico`, se ele fizer, e o `recado` que explica. Se tudo combina, não devolve nada.
+ */
+export function oQueNaoCombina(barbeiro, servico, pedidos) {
+  const naoFaz = barbeiro ? pedidos.filter((pedido) => !fazTudo(barbeiro, [pedido])) : [];
+  if (!naoFaz.length) return null;
+  const fica = naoFaz.includes(servico) ? null : servico;
+  const convite = !fica && barbeiro.servicos.length ? ', mas você pode escolher um destes serviços' : '';
+  return { servico: fica, recado: `${barbeiro.nome} não faz ${naoFaz.map(({ nome }) => nome).join(' nem ')}${convite}.` };
+}
+
 // Em centavos, porque para o computador 0,10 + 0,20 não dá 0,30
 const centavos = (servicos) => servicos.reduce((soma, { preco }) => soma + Math.round(preco * 100), 0);
 

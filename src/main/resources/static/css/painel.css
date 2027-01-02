@@ -145,6 +145,9 @@
 .opcao:has([aria-invalid="true"]) { box-shadow: inset 0 0 0 1px var(--erro); }
 .opcao.com-icone { gap: .55rem; padding: .35rem 1rem .35rem .8rem; overflow-wrap: anywhere; }
 .opcao.com-icone .icone { width: 1.9rem; }
+/* Vem junto com outros dois: aparece marcado, mas não dá para desmarcar */
+.opcao input[aria-disabled="true"] { cursor: default; }
+.opcao small { display: block; color: var(--camisa-suave); font-size: .875rem; line-height: 1.2; }
 .opcoes-desenho { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .opcoes-desenho .opcao { display: grid; place-items: center; min-height: 3.6rem; }
 .opcoes-desenho .icone { width: min(2.5rem, 76%); }

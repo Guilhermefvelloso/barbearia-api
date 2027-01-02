@@ -32,8 +32,9 @@ Marcar horário por mensagem dá trabalho: alguém precisa responder, conferir a
 **Principais funcionalidades:**
 
 - **Agendamento em etapas:** serviço, adicionais, barbeiro, data, horário e contato, feito primeiro para o celular. A etapa em que não há o que escolher é pulada.
+- **Agendar com um barbeiro:** quem entra por um barbeiro vê só os serviços que ele faz, e ele fica escolhido até o fim. Para ver os outros serviços, há um link na primeira etapa.
 - **Sem horários sobrepostos:** o site só oferece o que está livre, e o banco recusa dois agendamentos no mesmo horário do mesmo barbeiro.
-- **Combos:** quem escolhe Corte ou Barba vê os dois juntos e o completo, com Sobrancelha, já com a economia. O combo só aparece quando sai mais barato e há um barbeiro que faz tudo.
+- **Combos:** quem escolhe Corte ou Barba vê os dois juntos e o completo, com Sobrancelha, já com a economia. O combo só aparece quando sai mais barato e há um barbeiro que faz tudo. Quem faz Corte e Barba já faz o combo dos dois, sem precisar marcar.
 - **Serviços adicionais:** vários serviços no mesmo horário, com o preço total e o tempo somado.
 - **Meu horário:** com o código recebido ao agendar e o telefone, o cliente vê e cancela o próprio agendamento, sem criar conta.
 - **Agenda:** todos os barbeiros juntos, por dia, com quem está na cadeira, quem é o próximo e o valor previsto. Um toque liga para o cliente ou abre o WhatsApp.
@@ -77,10 +78,10 @@ As telas são as do projeto, com clientes, telefones e agendamentos de exemplo.
 | Horário livre | O barbeiro não pode ter outro agendamento no mesmo tempo, contando os adicionais |
 | Hora cheia ou meia hora | Um horário como 09:15 é recusado |
 | Dia de trabalho | O barbeiro atende naquele dia da semana, e a data não está fechada |
-| Quem faz o serviço | O barbeiro precisa fazer todos os serviços escolhidos |
+| Quem faz o serviço | O barbeiro precisa fazer todos os serviços escolhidos. Quem faz Corte e Barba também faz "Corte e barba", se esse serviço estiver ativo |
 | Um serviço de cabelo | Corte, Corte e barba, Nevou e Luzes não vão juntos no mesmo horário |
 | Barba repetida | Barba não vai junto com "Corte e barba", que já inclui a barba |
-| Preço do combo | Corte e Barba separados são recusados quando o barbeiro também faz "Corte e barba" e ele sai mais barato |
+| Preço do combo | Corte e Barba separados são recusados quando "Corte e barba" está ativo e sai mais barato |
 
 As regras valem no servidor, e não só na tela. Quando algo não passa, a resposta diz o motivo.
 
@@ -134,7 +135,7 @@ Quem abre uma página protegida sem entrar vai para o login e, depois dele, volt
 
 | Método | Rota | O que faz |
 |---|---|---|
-| `GET` | `/barbeiros` · `/servicos` | Lista os ativos |
+| `GET` | `/barbeiros` · `/servicos` | Lista os ativos. Nos serviços de cada barbeiro, `incluido` marca o combo que vem junto com Corte e Barba |
 | `GET` | `/barbeiros/{id}/horarios-livres?data=2027-01-15&servicoId=1` | Mostra os horários livres, de 30 em 30 minutos |
 | `GET` | `/barbeiros/{id}/dias-livres?de=2027-01-15&ate=2027-01-28&servicoId=1` | Lista os dias que ainda têm horário livre, em até 31 dias |
 | `GET` | `/barbeiros/{id}/dias-fechados?de=2027-01-15&ate=2027-01-28` | Lista os dias em que o barbeiro não atende, sem o motivo |
@@ -317,7 +318,7 @@ Bom saber:
 
 ## Fotos dos serviços
 
-As fotos ficam em `src/main/resources/static/img/fotos`. Cada tipo de serviço tem a sua, em dois tamanhos: um para o computador e outro para o celular. A autoria e a licença de cada uma estão em [CREDITOS.md](CREDITOS.md).
+As fotos ficam em `src/main/resources/static/img/fotos`. Cada tipo de serviço tem a sua, em dois tamanhos: um para o computador e outro para o celular. A do Nevou é própria e mostra um trabalho de verdade. As outras são ilustrativas e vieram do Pexels. A autoria e a licença estão em [CREDITOS.md](CREDITOS.md).
 
 Elas aparecem na página inicial, em cada opção do Agendar e no bilhete da confirmação, do Meu horário e do login. No computador, a foto do serviço escolhido também acompanha todas as etapas.
 
@@ -337,7 +338,7 @@ Para trocar uma foto:
 2. Corte na vertical, na proporção 4:5, com o assunto no centro e um pouco acima do meio. Na página inicial, o nome e o preço ficam por cima da parte de baixo.
 3. Salve em JPG nos dois tamanhos: 1000 × 1250 para o computador e 480 × 600 para o celular, com até uns 200 KB.
 4. Substitua os dois arquivos, com os mesmos nomes, e reinicie a API.
-5. Veja como ela ficou no Agendar. O enquadramento de algumas fotos está em `css/agendar.css`, nas linhas com `data-foto`.
+5. Veja como ela ficou no Início, no Agendar e no Meu horário. O enquadramento de algumas fotos está em `css/inicio.css` e `css/agendar.css`, nas linhas com `data-foto`.
 6. Atualize a linha da foto no `CREDITOS.md`.
 
 Se um arquivo faltar ou não abrir, o site mostra o desenho do serviço no lugar.
