@@ -165,22 +165,35 @@ main { --respiro: clamp(3.75rem, 8vw, 7.5rem); }
 }
 .placa-dados { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1rem; margin-top: .15rem; }
 .placa-preco { color: var(--destaque); font: 400 2.1rem/1.1 var(--letreiro); }
+.placa-valor { display: flex; align-items: baseline; gap: 0 .6rem; }
+.placa-riscado { color: var(--camisa-suave); font-size: 1rem; }
+.placa .selo { position: absolute; top: 1rem; left: 1rem; z-index: 2; }
 .placa-agendar { margin-left: auto; text-decoration: underline; text-decoration-color: var(--latao); text-underline-offset: .35em; }
 @container (max-width: 17rem) {
   .placa-texto { --folga: 2.4rem; padding-inline: .8rem; padding-bottom: .65rem; }
   .placa .letreiro { font-size: clamp(1.6rem, min(calc((100cqi - 1.6rem) / (var(--letras) * .39)), 2.2rem), 2.2rem); }
-  .placa-dados { gap: 0 .5rem; margin-top: 0; font-size: .9375rem; }
+  .placa-dados { align-items: last baseline; gap: 0 .5rem; margin-top: 0; font-size: .9375rem; }
   .placa-preco { font-size: 1.7rem; }
+  /* Lado a lado não cabe: o preço antigo sobe, e o atual continua na linha dos vizinhos */
+  .placa-valor { flex-direction: column-reverse; align-items: flex-start; }
+  .placa-riscado { font-size: .875rem; line-height: 1.2; }
+  .placa .selo { top: .625rem; left: .625rem; }
 }
 /* Celular estreito: o preço e o "Agendar" encolhem para caber na mesma linha */
 @container (max-width: 10.5rem) {
   .placa-dados { gap: 0 .35rem; font-size: .875rem; }
+  .placa .selo { top: 0; left: 0; padding-inline: .375rem; }
   .placa-preco { font-size: 1.5rem; }
 }
 /* Quando nem assim cabe, um fica embaixo do outro em todas, para as vizinhas combinarem */
 @container (max-width: 9.5rem) {
-  .placa-dados { flex-direction: column; }
+  .placa-dados { flex-direction: column; align-items: flex-start; }
   .placa-agendar { margin-left: 0; }
+}
+/* No menor celular não há altura para o preço antigo: fica a etiqueta com a economia */
+@container (max-width: 8.9rem) {
+  .placa-riscado { display: none; }
+  .placa .selo { font-size: .75rem; }
 }
 
 /* Barbeiros, no papel do bilhete: um só ganha a foto, dois ficam lado a lado e, a partir de três, um embaixo do outro,

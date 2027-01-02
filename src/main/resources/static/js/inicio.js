@@ -2,7 +2,7 @@ import { api } from './api.js';
 import { foto } from './desenhos.js';
 import { aoVoltar, carregar, criar, emMinutos, emTrechos, linkDaArea, listaVazia, mostrarConteudo, pente, preco } from './interface.js';
 import { brilhar, comMovimento, gsap, ScrollTrigger } from './movimento.js';
-import { expediente, linhaInteira, oQueFaz, paredeDeFotos } from './regras.js';
+import { expediente, linhaInteira, ofertaDe, oQueFaz, paredeDeFotos } from './regras.js';
 
 const raiz = document.documentElement;
 const achar = (seletor) => document.querySelector(seletor);
@@ -21,6 +21,9 @@ const jaTemBotao = vigiarOBotao();
 let pedidoDosServicos = null;
 const buscarServicos = () => (pedidoDosServicos ??= api.servicos().finally(() => { pedidoDosServicos = null; }));
 const buscarBarbeiros = () => Promise.all([api.barbeiros(), buscarServicos()]);
+
+// A economia do combo depende de quem faz os serviços, e os barbeiros podem chegar depois da parede de fotos
+let quemAtende = [];
 
 prepararTopo();
 prepararAbertura();
@@ -163,6 +166,7 @@ function mostrarServicos() {
         return;
       }
       mostrarConteudo(alvo, parede(servicos));
+      anunciarOfertas(servicos);
       animarPlacas(alvo.querySelectorAll('.placa'));
     },
   });
@@ -187,14 +191,28 @@ function parede(servicos) {
 const maiorPalavra = (nome) => Math.max(...nome.split(/\s+/).map((palavra) => palavra.length));
 
 function placa(servico, largura) {
-  return criar('a', { class: 'placa noite', 'data-mexe': true, href: `/agendar.html?servico=${servico.id}` },
+  return criar('a', { class: 'placa noite', 'data-mexe': true, 'data-servico': servico.id, href: `/agendar.html?servico=${servico.id}` },
     foto(servico.desenho, largura),
     criar('div', { class: 'placa-texto' },
       // A letra cresce até a maior palavra ocupar a largura da placa
       criar('h3', { class: 'letreiro', style: `--letras: ${maiorPalavra(servico.nome)}` }, servico.nome),
       criar('p', { class: 'placa-dados' },
-        criar('span', { class: 'placa-preco' }, preco(servico.preco)), ' ',
+        criar('span', { class: 'placa-valor' }, criar('span', { class: 'placa-preco' }, preco(servico.preco))), ' ',
         criar('span', { class: 'placa-agendar' }, 'Agendar'))));
+}
+
+/** O combo mostra quanto custaria separado e quanto economiza, como no Agendar. */
+function anunciarOfertas(servicos) {
+  servicos.forEach((servico) => {
+    const elemento = achar(`.placa[data-servico="${servico.id}"]`);
+    if (!elemento) return;
+    elemento.querySelectorAll('[data-oferta]').forEach((parte) => parte.remove());
+    const oferta = ofertaDe(servico, { servicos, barbeiros: quemAtende });
+    if (!oferta) return;
+    elemento.querySelector('.placa-valor').append(criar('span', { class: 'placa-riscado', 'data-oferta': true },
+      criar('span', { class: 'so-leitor' }, ' em vez de '), criar('s', {}, preco(oferta.separado))));
+    elemento.append(criar('span', { class: 'selo', 'data-oferta': true }, `Economize ${preco(oferta.economia)}`));
+  });
 }
 
 function animarPlacas(placas) {
@@ -252,6 +270,8 @@ function mostrarBarbeiros() {
     buscar: buscarBarbeiros,
     mostrar([barbeiros, servicos]) {
       mostrados.set(mostrarBarbeiros, JSON.stringify([barbeiros, servicos]));
+      quemAtende = barbeiros;
+      anunciarOfertas(servicos);
       const quantos = ['nenhum', 'um', 'dois'][barbeiros.length] ?? 'varios';
       alvo.parentElement.dataset.quantos = quantos;
       alvo.before(topo);

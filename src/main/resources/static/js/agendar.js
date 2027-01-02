@@ -8,7 +8,7 @@ import {
 } from './interface.js';
 import { brilhar, carimbar, comMovimento, mudarValor, trocarPainel } from './movimento.js';
 import {
-  adicionaisDe, comMaiuscula, comMinuscula, combosDe, disponivelCom, economiaDe, etapasDe, expediente, fazTudo, juntar,
+  adicionaisDe, comMaiuscula, comMinuscula, combosDe, disponivelCom, economiaDe, etapasDe, expediente, fazTudo, juntar, ofertaDe,
   oQueNaoCombina, podemIrJuntos, resumir, somar,
 } from './regras.js';
 
@@ -481,14 +481,16 @@ function mostrarServicos() {
   }
   mostrarConteudo(alvo, criar('ul', { class: 'cartoes em-pares' }, lista.map((servico) => {
     const escolhido = servico.id === escolha.servico?.id;
+    const oferta = ofertaDe(servico, disponivel());
     const elemento = cartao({
       fotos: [servico.desenho],
       nome: servico.nome,
       valor: preco(servico.preco),
+      riscado: oferta && preco(oferta.separado),
       largura: `${NO_COMPUTADOR} 21vw, 40vw`,
     }, () => escolher('servico', servico));
     elemento.setAttribute('aria-pressed', String(escolhido));
-    mostrarSelo(elemento, escolhido && 'Escolhido');
+    mostrarSelo(elemento, escolhido ? 'Escolhido' : oferta && `Economize ${preco(oferta.economia)}`);
     return criar('li', {}, elemento);
   })));
 }

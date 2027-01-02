@@ -133,6 +133,12 @@ export function economiaDe(servico, catalogo) {
   return valores.length ? Math.min(...valores) : 0;
 }
 
+/** O que o cartão de um combo anuncia: a economia e quanto custaria separado. Nada, se não houver economia de verdade. */
+export function ofertaDe(servico, catalogo) {
+  const valor = economiaDe(servico, catalogo);
+  return valor ? { economia: valor, separado: somar([servico, { preco: valor }]) } : null;
+}
+
 /** As etapas que a pessoa vai ver. Sem nada para acrescentar, ou com um barbeiro só, a pergunta não aparece. */
 export const etapasDe = ({ temAdicionais, temBarbeiros }) =>
   ['servico', temAdicionais && 'adicionais', temBarbeiros && 'barbeiro', 'data', 'horario', 'contato'].filter(Boolean);

@@ -182,6 +182,9 @@ html:not(.entrou) .so-area, .entrou .so-visita { display: none; }
 
 .letreiro { line-height: .9; }
 
+/* A etiqueta de latão: escolhido, economia do combo */
+.selo { padding: .25rem .625rem; background: var(--chapa); color: var(--gravado); font-size: .875rem; font-weight: 600; line-height: 1.4; }
+
 /* O brilho que passa pelas letras. Antes e depois dele, elas têm a cor normal do texto. */
 .brilhando {
   padding-block: .3em; /* pinta também os acentos. Não muda o layout, porque é só um pedaço da linha. */

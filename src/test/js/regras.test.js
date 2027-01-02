@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   adicionaisDe, combinam, combosDe, DENTE, diasPorExtenso, disponivelCom, economiaDe, etapasDe, expediente, fazOsDois,
-  intervaloDoPente, juntar, linhaInteira, oQueFaz, oQueNaoCombina, paredeDeFotos, podemIrJuntos, resumir, somar, usaODente,
+  intervaloDoPente, juntar, linhaInteira, ofertaDe, oQueFaz, oQueNaoCombina, paredeDeFotos, podemIrJuntos, resumir, somar, usaODente,
 } from '../../main/resources/static/js/regras.js';
 
 const servico = (id, nome, desenho, preco) => ({ id, nome, desenho, preco });
@@ -205,6 +205,22 @@ test('quem escolhe o combo direto na lista vê a mesma economia', () => {
   assert.equal(economiaDe(corteEBarba, catalogo()), 5);
   assert.equal(economiaDe(corte, catalogo()), 0);
   assert.equal(economiaDe(corteEBarba, catalogo(TODOS.filter((um) => um !== barba))), 0);
+});
+
+test('o cartão do combo anuncia a economia só quando ela existe', () => {
+  const oferta = { economia: 5, separado: 45 };
+  assert.deepEqual(ofertaDe(corteEBarba, catalogo()), oferta);
+  [corte, barba, sobrancelha, nevou].forEach((um) => assert.equal(ofertaDe(um, catalogo()), null));
+  // Com o Ryan, que faz os três, vale a mesma oferta. Sem ninguém que faça, não.
+  const ryan = barbeiro('Ryan', corte, barba, corteEBarba);
+  assert.deepEqual(ofertaDe(corteEBarba, disponivelCom(ryan, catalogo(TODOS, [ryan]))), oferta);
+  assert.equal(ofertaDe(corteEBarba, catalogo(TODOS, [])), null);
+  assert.equal(ofertaDe(corteEBarba, catalogo(TODOS, [barbeiro('Lia', corte), barbeiro('Caio', barba)])), null);
+  // Combo pelo mesmo preço dos dois não é promoção. Os centavos não se perdem na conta.
+  const semDesconto = servico(3, 'Corte e barba', 'CORTE_E_BARBA', 45);
+  assert.equal(ofertaDe(semDesconto, catalogo([corte, barba, semDesconto])), null);
+  const quebrado = servico(3, 'Corte e barba', 'CORTE_E_BARBA', 39.9);
+  assert.deepEqual(ofertaDe(quebrado, catalogo([corte, barba, quebrado])), { economia: 5.1, separado: 45 });
 });
 
 test('sem nada para acrescentar, as listas ficam vazias', () => {

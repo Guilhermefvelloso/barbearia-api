@@ -97,8 +97,14 @@
 .cartao-preco { display: flex; align-items: baseline; gap: .625rem; }
 .cartao-preco > :first-child { color: var(--destaque); font: 400 calc(var(--nome) * .93)/1 var(--letreiro); }
 .cartao-preco s { color: var(--camisa-suave); }
-.selo { padding: .25rem .625rem; background: var(--chapa); color: var(--gravado); font-size: .875rem; font-weight: 600; line-height: 1.4; }
 .cartao .selo { position: absolute; top: .625rem; left: .625rem; }
+/* Cartão estreito: a etiqueta encosta no canto e o preço antigo encolhe, para cada um caber na sua linha */
+@container (max-width: 11rem) {
+  .cartao-preco { flex-wrap: wrap; gap: 0 .35rem; }
+  .cartao-preco s { font-size: .8125rem; }
+  .cartao .selo { top: 0; left: 0; padding-inline: .375rem; }
+}
+@container (max-width: 8.9rem) { .cartao .selo { font-size: .75rem; } }
 
 /* O que importa em cada foto, quando ela aparece deitada */
 .cartao .foto img { object-position: 50% 45%; }
